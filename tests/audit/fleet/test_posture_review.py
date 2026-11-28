@@ -388,6 +388,14 @@ def test_6_an_unreadable_installed_hook_is_unknown_not_current(tmp_path: Path) -
     assert (verdict, "pre-commit" in why) == (UNKNOWN, True)
 
 
+def test_6_an_unreadable_hooks_source_folder_is_unknown_not_ships_none(tmp_path: Path) -> None:
+    project = git_project(tmp_path, origin=None)
+    _install(project.path, "pre-commit", "#!/bin/sh\n", "#!/bin/sh\n", 0o755)
+    with _no_access(project.path / ".github" / "hooks"):
+        verdict, why = _judge("hooks.installed", project)
+    assert (verdict, "could not be read" in why) == (UNKNOWN, True)
+
+
 def test_6_an_installed_hook_git_would_not_run_is_a_fail(tmp_path: Path) -> None:
     project = git_project(tmp_path, origin=None)
     _install(project.path, "pre-commit", "#!/bin/sh\n", "#!/bin/sh\n", 0o644)

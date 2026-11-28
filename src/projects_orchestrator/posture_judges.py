@@ -248,6 +248,12 @@ def judge_hooks(ctx: Context) -> Verdict:
     """
     health = hook_health(ctx.descriptor)
     if health == "-":
+        source = ctx.root / HOOKS_SOURCE_DIR
+        try:
+            # hook_health reads an unlistable folder as "ships none"; that is unknown, not a FAIL.
+            next(source.iterdir(), None) if source.is_dir() else None
+        except OSError as exc:
+            return UNKNOWN, f"{HOOKS_SOURCE_DIR} could not be read: {exc.strerror or exc}"
         return FAIL, "the repo ships no git hooks (.github/hooks is empty or absent)"
     if health != "ok":
         return FAIL, f"git hooks are {health} in the clone"
