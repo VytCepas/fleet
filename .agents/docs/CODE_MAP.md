@@ -100,6 +100,18 @@ Upstream project-init state via ``gh`` — latest release, upgrade dispatch.
 - `def has_upgrade_workflow` — Whether the child ships a reachable upgrade workflow for its forge.
 - `def trigger_upgrade` — Dispatch a child's forge-appropriate upgrade workflow; never raises.
 
+### `projects_orchestrator/adapters/rulesets.py`
+
+A repository's GitHub facts and its ruleset verdict, read-only through ``gh api``.
+
+- `class GhResult` — What one ``gh`` invocation produced.
+- `def run_gh` — Run ``gh <args>`` as an argument list with a timeout; never raises.
+- `def parse_remote` — Split a git remote URL into ``(host, owner, repo)``; credentials are dropped.
+- `class RepoFacts` — What the clone and GitHub say about one repository.
+- `def gh_problem` — Say why a ``gh api`` call gave no usable answer, naming the HTTP status when there is one.
+- `def collect_repo_facts` — Read the clone's origin and HEAD, then GitHub's default branch and its head; never raises.
+- `def judge_rulesets` — Judge the ``github.ruleset`` row: ``(PASS | FAIL | UNKNOWN, evidence)``.
+
 ### `projects_orchestrator/adapters/status_url.py`
 
 CI state from a declared status URL — for projects whose CI is not a forge's.
@@ -451,6 +463,46 @@ Bounded thread-pool fan-out for per-project engine work.
 
 - `def default_jobs` — Return the default worker count: ``min(8, cpu count)``, at least 1.
 - `def map_ordered` — Apply ``fn`` to every item concurrently, preserving input order.
+
+### `projects_orchestrator/posture.py`
+
+``check.posture``: judge every project against the posture register, row by row.
+
+- `class RegisterError` — The posture register could not be found or read; the run must fail, not pass.
+- `class PostureRow` — One row of the register.
+- `class Register` — The rows read from one register file.
+- `class RowResult` — The verdict on one row for one project.
+- `class PostureReport` — One project's posture.
+- `def load_register` — Read a register file; raises :class:`RegisterError` when it is absent, unreadable or empty.
+- `def resolve_register` — The register to read: ``override``, else ``contracts/posture.tsv`` of the fleet's register project.
+- `def disabled_checks` — Check ids switched off by ``fleet.yaml`` ``disabled_checks`` or ``PO_DISABLED_CHECKS``.
+- `def load_exceptions` — ``({id: reason}, warnings)`` from ``.agents/posture-exceptions.tsv`` (``id<TAB>reason``); no reason, no exception.
+- `def judge_project` — Judge one project against every row; never raises.
+- `def posture` — Judge every project in order.
+- `def render_text` — Render reports: a header naming the check id and its off switch, then each project.
+- `def to_json` — The ``--json`` document: the check id, the register read, and one entry per project.
+
+### `projects_orchestrator/posture_judges.py`
+
+The judges behind ``check.posture``: one function per row id of the posture register.
+
+- `class Context` — Everything a judge may read about one project and one row.
+- `def normalize_language` — Map a declared language spelling to node, python, go or rust; ``""`` otherwise.
+- `def detect_languages` — Language -> sorted marker paths (relative) for every language present in the tree.
+- `def judge_enforcement` — ``config.enforcement``: project.enforcement is ``hard``.
+- `def judge_lifecycle` — ``config.lifecycle``: lifecycle_off is empty and lifecycle_tier is not none.
+- `def judge_renovate` — ``config.renovate``: renovate.json or .github/renovate.json exists.
+- `def judge_language` — ``config.language``: every language present in the tree is declared.
+- `def judge_ruleset` — ``github.ruleset``: delegated to the rulesets adapter.
+- `def judge_codeowners` — ``github.codeowners``: a CODEOWNERS file exists.
+- `def judge_hooks` — ``hooks.installed``: the fleet's hook_health says ok.
+- `def judge_ci_lint` — ``ci.lint-wired``: workflows invoke each language's linter and type checker, directly or via a runner.
+- `def judge_tsconfig` — ``node.tsconfig``: the strict flag set after ``extends``.
+- `def judge_eslint` — ``node.eslint``: typescript-eslint strict and stylistic type-checked plus a security plugin.
+- `def judge_ruff` — ``python.ruff``: the selected rules cover the register's rule set.
+- `def judge_mypy` — ``python.mypy``: mypy runs with strict = True.
+- `def judge_golangci` — ``go.golangci``: the enabled linters cover the register's list.
+- `def judge_clippy` — ``rust.clippy``: warnings denied and the pedantic group on, in Cargo.toml or the CI invocation.
 
 ### `projects_orchestrator/procs.py`
 

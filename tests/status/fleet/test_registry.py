@@ -786,6 +786,8 @@ include_plain_repos: true
 memory_sources:
   - ~/notes
 host_health_command: "uptime"
+disabled_checks:
+  - check.posture
 models:
   default: {model: opus}
 """

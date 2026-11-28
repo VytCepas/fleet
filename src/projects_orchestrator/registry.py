@@ -63,6 +63,8 @@ class FleetConfig:
         models: Which model tier and effort each agent launch runs on (#324),
             from the ``models:`` key: :data:`models.DEFAULT_TABLE` with the file's
             per-class overrides applied.
+        disabled_checks: Check ids switched off in ``fleet.yaml`` (``check.posture``);
+            a switched-off check says so in its output rather than staying silent.
     """
 
     roots: tuple[Path, ...] = ()
@@ -74,6 +76,7 @@ class FleetConfig:
     memory_sources: tuple[Path, ...] = ()
     host_health_command: str = ""
     models: Mapping[str, ModelChoice] = field(default_factory=lambda: DEFAULT_TABLE)
+    disabled_checks: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -160,6 +163,9 @@ def load_fleet_config(fleet_file: Path) -> FleetConfig:
         memory_sources=paths("memory_sources"),
         host_health_command=host_command,
         models=model_table,
+        disabled_checks=tuple(str(c) for c in raw["disabled_checks"])
+        if isinstance(raw.get("disabled_checks"), list)
+        else (),
     )
 
 

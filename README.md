@@ -29,6 +29,7 @@ projects-orchestrator drift [project]     # scaffold drift vs the recorded manif
 projects-orchestrator doctor [project]    # diagnose contract-v1 conformance
 projects-orchestrator audit [project]     # one governance report (--markdown; --digest for a delta vs last run)
 projects-orchestrator hardening [project] # setup-readiness checklist with next actions
+projects-orchestrator posture [project]   # each project against the posture register: PASS/FAIL/UNKNOWN/EXCEPTED per row (--posture FILE, --all)
 projects-orchestrator ci [project]        # latest CI conclusion + open PR/MR count (gh, or glab for gitlab.com hosts)
 projects-orchestrator cloud-status [project]  # deploy/runtime status (contract-v2 deploy block)
 projects-orchestrator events [project]    # guard/usage events from observability logs (--since ISO)
@@ -179,6 +180,7 @@ without a row here fails CI.
 | `drift` | Has a project's scaffold diverged from its manifest |
 | `audit` | The composed governance audit (`--digest` for deltas only) |
 | `hardening` | Setup gaps, each with the command that closes it |
+| `posture` | Each project against the scaffolder's posture register, row by row (`check.posture`) |
 | `capabilities` | Which skills, hooks and MCP servers each project declares |
 | `memory` | Search every project's memory at once, plus any `memory_sources` the fleet file lists |
 | `history` | The recorded trend behind the status table |

@@ -26,6 +26,12 @@ exclude: []
 # scripts / pyproject / Cargo.toml / go.mod conventions. Off by default.
 include_plain_repos: false
 
+# Checks to switch off, by control id. A switched-off check says so when it runs.
+# `check.posture` is the posture register audit (`projects-orchestrator posture`);
+# PO_DISABLED_CHECKS=check.posture does the same from the environment.
+disabled_checks: []
+#  - check.posture
+
 # Extra memory directories that `memory` search reads beside every project's
 # own, in the same memory-file format, and ranks in the same corpus. Hits are
 # labelled with the directory's path. A missing or unreadable directory is
