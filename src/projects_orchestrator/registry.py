@@ -113,6 +113,24 @@ def _resolve(base: Path, value: str) -> Path:
     return path if path.is_absolute() else (base / path).resolve()
 
 
+def _disabled_checks(value: object) -> tuple[tuple[str, ...], str]:
+    """``(check ids, warning)`` from the ``disabled_checks`` key: a list of ids, or one id as plain text.
+
+    Anything else is refused WITH a warning. A switch that silently does nothing is worse than
+    none: the operator believes the check is off.
+    """
+    if value is None:
+        return (), ""
+    if isinstance(value, str):
+        return ((value.strip(),) if value.strip() else ()), ""
+    if isinstance(value, list) and all(isinstance(c, str) for c in value):
+        return tuple(c.strip() for c in value if c.strip()), ""
+    return (
+        (),
+        "disabled_checks must be a list of check ids or one id as text — ignored, no check is switched off",
+    )
+
+
 def load_fleet_config(fleet_file: Path) -> FleetConfig:
     """Parse a fleet file; never raises.
 
@@ -153,6 +171,9 @@ def load_fleet_config(fleet_file: Path) -> FleetConfig:
         # never runs on a half-applied one, and the operator is told which value.
         warnings = (*warnings, f"{exc} — the models table is ignored, defaults apply")
         model_table = dict(DEFAULT_TABLE)
+    disabled, disabled_warning = _disabled_checks(raw.get("disabled_checks"))
+    if disabled_warning:
+        warnings = (*warnings, disabled_warning)
     return FleetConfig(
         roots=paths("roots"),
         projects=paths("projects"),
@@ -163,9 +184,7 @@ def load_fleet_config(fleet_file: Path) -> FleetConfig:
         memory_sources=paths("memory_sources"),
         host_health_command=host_command,
         models=model_table,
-        disabled_checks=tuple(str(c) for c in raw["disabled_checks"])
-        if isinstance(raw.get("disabled_checks"), list)
-        else (),
+        disabled_checks=disabled,
     )
 
 

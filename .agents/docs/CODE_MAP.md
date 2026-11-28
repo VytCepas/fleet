@@ -482,27 +482,41 @@ Bounded thread-pool fan-out for per-project engine work.
 - `def render_text` — Render reports: a header naming the check id and its off switch, then each project.
 - `def to_json` — The ``--json`` document: the check id, the register read, and one entry per project.
 
+### `projects_orchestrator/posture_ci.py`
+
+What a repository's CI really runs: linter and type-checker invocations, found by parsing, not by word search.
+
+- `class CiScan` — What CI runs.
+- `def scan_ci` — Read the workflows of ``root`` and report the checking commands CI runs; never raises.
+
 ### `projects_orchestrator/posture_judges.py`
 
 The judges behind ``check.posture``: one function per row id of the posture register.
 
 - `class Context` — Everything a judge may read about one project and one row.
 - `def normalize_language` — Map a declared language spelling to node, python, go or rust; ``""`` otherwise.
-- `def detect_languages` — Language -> sorted marker paths (relative) for every language present in the tree.
 - `def judge_enforcement` — ``config.enforcement``: project.enforcement is ``hard``.
 - `def judge_lifecycle` — ``config.lifecycle``: lifecycle_off is empty and lifecycle_tier is not none.
 - `def judge_renovate` — ``config.renovate``: renovate.json or .github/renovate.json exists.
 - `def judge_language` — ``config.language``: every language present in the tree is declared.
 - `def judge_ruleset` — ``github.ruleset``: delegated to the rulesets adapter.
 - `def judge_codeowners` — ``github.codeowners``: a CODEOWNERS file exists.
-- `def judge_hooks` — ``hooks.installed``: the fleet's hook_health says ok.
-- `def judge_ci_lint` — ``ci.lint-wired``: workflows invoke each language's linter and type checker, directly or via a runner.
+- `def judge_hooks` — ``hooks.installed``: each shipped hook is installed, runnable and (where a tracked copy exists) current.
+- `def judge_ci_lint` — ``ci.lint-wired``: CI runs each language's linter and type checker (a real invocation, through a runner if need be).
 - `def judge_tsconfig` — ``node.tsconfig``: the strict flag set after ``extends``.
 - `def judge_eslint` — ``node.eslint``: typescript-eslint strict and stylistic type-checked plus a security plugin.
 - `def judge_ruff` — ``python.ruff``: the selected rules cover the register's rule set.
 - `def judge_mypy` — ``python.mypy``: mypy runs with strict = True.
 - `def judge_golangci` — ``go.golangci``: the enabled linters cover the register's list.
-- `def judge_clippy` — ``rust.clippy``: warnings denied and the pedantic group on, in Cargo.toml or the CI invocation.
+- `def judge_clippy` — ``rust.clippy``: warnings denied and the pedantic group on, in Cargo.toml or in the CI clippy invocation.
+
+### `projects_orchestrator/posture_tree.py`
+
+Which languages are in a project's tree, and how sure the answer is.
+
+- `class TreeScan` — What the scan found.
+- `def scan_tree` — Find the languages in ``root`` and every reason that answer may be incomplete; never raises.
+- `def detect_languages` — Language -> sorted marker paths (relative) for every language present in the tree.
 
 ### `projects_orchestrator/procs.py`
 

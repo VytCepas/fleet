@@ -47,6 +47,16 @@ _BRANCH = re.compile(r"^[A-Za-z0-9._/-]+$")
 _HTTP_STATUS = re.compile(r"HTTP (\d{3})")
 
 
+def _safe_name(name: str) -> bool:
+    """An owner or repo name that keeps the API path at repos/<owner>/<repo>: never `.` or `..`."""
+    return bool(_NAME.match(name)) and name not in {".", ".."}
+
+
+def _safe_branch(branch: str) -> bool:
+    """A branch name with no empty, `.` or `..` segment, so the path cannot climb out of /branches/."""
+    return bool(_BRANCH.match(branch)) and all(s not in {"", ".", ".."} for s in branch.split("/"))
+
+
 @dataclass(frozen=True)
 class GhResult:
     """What one ``gh`` invocation produced.
@@ -122,7 +132,7 @@ def parse_remote(url: str) -> tuple[str, str, str] | None:
     if match is None:
         return None
     owner, _, repo = match.group("path").partition("/")
-    if not (_NAME.match(owner) and _NAME.match(repo)):
+    if not (_safe_name(owner) and _safe_name(repo)):
         return None
     return match.group("host").lower(), owner, repo
 
@@ -214,7 +224,7 @@ def collect_repo_facts(root: Path, gh: GhRunner = run_gh) -> RepoFacts:
         return RepoFacts(**named, kind="other-host", problem=f"origin is {host}, not GitHub")
     info, problem = _api(gh, host, f"repos/{owner}/{repo}")
     branch = info.get("default_branch") if isinstance(info, dict) else None
-    if not isinstance(branch, str) or not _BRANCH.match(branch):
+    if not isinstance(branch, str) or not _safe_branch(branch):
         return RepoFacts(**named, problem=problem or "GitHub gave no default branch")
     tip, problem = _api(gh, host, f"repos/{owner}/{repo}/branches/{branch}")
     commit = tip.get("commit") if isinstance(tip, dict) else None
@@ -236,9 +246,7 @@ def _covers(detail: dict[str, Any], default_branch: str) -> bool:
             p in {"~DEFAULT_BRANCH", "~ALL"} or fnmatch.fnmatchcase(ref, str(p)) for p in listed
         )
 
-    return hit(ref_name.get("include")) and not any(
-        fnmatch.fnmatchcase(ref, str(p)) for p in (ref_name.get("exclude") or [])
-    )
+    return hit(ref_name.get("include")) and not hit(ref_name.get("exclude"))
 
 
 def _params(detail: dict[str, Any], rule_type: str) -> dict[str, Any] | None:

@@ -15,6 +15,7 @@ from projects_orchestrator.adapters.rulesets import (
     UNKNOWN,
     GhResult,
     RepoFacts,
+    _safe_branch,
     collect_repo_facts,
     judge_rulesets,
     parse_remote,
@@ -43,10 +44,34 @@ def test_parse_remote_takes_owner_and_repo_and_drops_credentials(url: str) -> No
 
 
 @pytest.mark.parametrize(
-    "url", ["", "not a url", "https://github.com/acme", "https://github.com/a;b/c", "file:///x/y"]
+    "url",
+    [
+        "",
+        "not a url",
+        "https://github.com/acme",
+        "https://github.com/a;b/c",
+        "file:///x/y",
+        "git@github.com:acme/..",
+        "https://github.com/../widget",
+        "git@github.com:acme/..git",
+    ],
 )
 def test_parse_remote_refuses_what_is_not_an_owner_and_repo(url: str) -> None:
     assert parse_remote(url) is None
+
+
+def test_parse_remote_keeps_a_repo_name_that_starts_with_a_dot() -> None:
+    assert parse_remote("https://github.com/acme/.github") == ("github.com", "acme", ".github")
+
+
+@pytest.mark.parametrize("branch", ["../../orgs/x", "main/../x", "a//b", ".", "x/"])
+def test_a_branch_that_could_climb_out_of_branches_is_refused(branch: str) -> None:
+    assert not _safe_branch(branch)
+
+
+@pytest.mark.parametrize("branch", ["main", "release/1.2", "feat/x.y"])
+def test_an_ordinary_branch_is_accepted(branch: str) -> None:
+    assert _safe_branch(branch)
 
 
 def test_a_remote_with_shell_metacharacters_is_never_sent_to_gh(tmp_path: Path) -> None:

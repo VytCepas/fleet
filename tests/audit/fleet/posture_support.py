@@ -12,6 +12,7 @@ from conftest import make_project
 
 from projects_orchestrator.adapters.rulesets import GhResult, GhRunner
 from projects_orchestrator.descriptor import ProjectDescriptor, load_descriptor
+from projects_orchestrator.posture import PostureRow, Register, judge_project
 
 HEADER = "id\tscope\trequirement\tdecided_by\n"
 
@@ -110,3 +111,45 @@ def github_routes(detail: dict[str, Any] | None = None) -> dict[str, GhResult]:
         "repos/acme/widget/rulesets": ok(listing),
         f"repos/acme/widget/rulesets/{detail['id']}": ok(detail),
     }
+
+
+def judge(
+    row_id: str,
+    project: ProjectDescriptor,
+    requirement: str = "",
+    decided_by: str = "",
+    scope: str = "all",
+) -> tuple[str, str]:
+    """Judge one hand-made row through the production path (``judge_project``); returns ``(verdict, detail)``."""
+    register = Register(
+        Path("test-register.tsv"), (PostureRow(row_id, scope, requirement, decided_by),)
+    )
+    report = judge_project(project, register, scripted_gh({})[0])
+    return report.results[0].verdict, report.results[0].detail
+
+
+def project(tmp_path: Path, config: str | None = None) -> ProjectDescriptor:
+    """A governed project named alpha (``.agents`` layout)."""
+    descriptor = load_descriptor(
+        make_project(tmp_path, "alpha", config_text=config, layout=".agents")
+    )
+    assert descriptor is not None
+    return descriptor
+
+
+def write(project: ProjectDescriptor, rel: str, text: str) -> None:
+    """Write ``text`` at ``rel`` inside the project, creating folders."""
+    path = project.path / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def workflow(project: ProjectDescriptor, *steps: str, extra_job: str = "") -> None:
+    """Write a valid workflow whose one job has a ``run`` step per entry of ``steps``."""
+    body = "".join(f"      - run: {s}\n" for s in steps)
+    write(
+        project,
+        ".github/workflows/ci.yml",
+        "name: ci\non: push\njobs:\n  lint:\n    runs-on: ubuntu-latest\n"
+        f"{extra_job}    steps:\n{body}",
+    )

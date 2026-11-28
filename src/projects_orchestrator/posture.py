@@ -42,9 +42,9 @@ from projects_orchestrator.descriptor import ProjectDescriptor
 from projects_orchestrator.posture_judges import (
     JUDGES,
     Context,
-    detect_languages,
     normalize_language,
 )
+from projects_orchestrator.posture_tree import scan_tree
 
 _log = logging.getLogger(__name__)
 
@@ -244,6 +244,10 @@ def _judge_row(row: PostureRow, ctx: Context) -> tuple[str, str]:
         and row.scope not in ctx.languages
         and row.scope not in _declared_languages(ctx)
     ):
+        if ctx.scan_gaps:
+            return UNKNOWN, f"no {row.scope} found, but the tree scan was incomplete: " + "; ".join(
+                ctx.scan_gaps
+            )
         return NOT_APPLICABLE, f"no {row.scope} in the tree"
     judge = JUDGES.get(row.id)
     if judge is None:
@@ -287,10 +291,10 @@ def judge_project(
     config, problem = _load_config(descriptor)
     facts = collect_repo_facts(descriptor.path, gh)
     exceptions, warnings = load_exceptions(descriptor.path)
-    languages = detect_languages(descriptor.path)
+    scan = scan_tree(descriptor.path)
     results: list[RowResult] = []
     for row in register.rows:
-        ctx = Context(descriptor, row, config, problem, languages, facts, gh)
+        ctx = Context(descriptor, row, config, problem, scan.languages, facts, gh, scan.gaps)
         verdict, detail = _judge_row(row, ctx)
         if verdict == FAIL and row.id in exceptions:
             results.append(

@@ -6,21 +6,20 @@ import json
 from pathlib import Path
 
 import pytest
-from conftest import make_project
 from posture_support import git_project
+from posture_support import judge as _judge
+from posture_support import project as _project
+from posture_support import workflow as _workflow
+from posture_support import write as _write
 
-from projects_orchestrator.adapters.rulesets import RepoFacts, run_gh
-from projects_orchestrator.descriptor import ProjectDescriptor, load_descriptor
-from projects_orchestrator.posture import PostureRow, _load_config
+from projects_orchestrator.descriptor import ProjectDescriptor
 from projects_orchestrator.posture_judges import (
     FAIL,
-    JUDGES,
     PASS,
     UNKNOWN,
-    Context,
-    detect_languages,
     normalize_language,
 )
+from projects_orchestrator.posture_tree import detect_languages
 
 _TSCONFIG_REQ = (
     "tsconfig compilerOptions (after extends) set strict, noUncheckedIndexedAccess,"
@@ -28,37 +27,6 @@ _TSCONFIG_REQ = (
 )
 _RUFF_REQ = "ruff selects at least Yard's rule set (E F W I N UP B SIM D C901 PLR0912)"
 _GOLANGCI_REQ = "golangci-lint enables at least Yard's linters (revive errcheck gosec)"
-
-
-def _judge(
-    row_id: str, project: ProjectDescriptor, requirement: str = "", decided_by: str = ""
-) -> tuple[str, str]:
-    config, problem = _load_config(project)
-    row = PostureRow(row_id, "all", requirement, decided_by)
-    ctx = Context(
-        project,
-        row,
-        config,
-        problem,
-        detect_languages(project.path),
-        RepoFacts(kind="no-origin"),
-        run_gh,
-    )
-    return JUDGES[row_id](ctx)
-
-
-def _project(tmp_path: Path, config: str | None = None) -> ProjectDescriptor:
-    descriptor = load_descriptor(
-        make_project(tmp_path, "alpha", config_text=config, layout=".agents")
-    )
-    assert descriptor is not None
-    return descriptor
-
-
-def _write(project: ProjectDescriptor, rel: str, text: str) -> None:
-    path = project.path / rel
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
 
 
 # --- config rows -----------------------------------------------------------------------------------------------
@@ -123,7 +91,7 @@ def test_language_detection_skips_vendored_and_fixture_trees(tmp_path: Path) -> 
     project = _project(tmp_path)
     _write(project, "node_modules/x/package.json", "{}")
     _write(project, "tests/fixtures/go.mod", "")
-    _write(project, "sub/deeper/deepest/Cargo.toml", "")
+    _write(project, "sub/deeper/deepest/more/Cargo.toml", "")
     _write(project, "apps/web/package.json", "{}")
     assert detect_languages(project.path) == {"node": ["apps/web/package.json"]}
 
@@ -163,6 +131,7 @@ def test_hooks_installed_follows_hook_health(tmp_path: Path) -> None:
     _write(project, ".github/hooks/pre-commit", "#!/bin/sh\n")
     assert "missing" in _judge("hooks.installed", project)[1]
     _write(project, ".git/hooks/pre-commit", "#!/bin/sh\n")
+    (project.path / ".git" / "hooks" / "pre-commit").chmod(0o755)
     assert _judge("hooks.installed", project)[0] == PASS
 
 
@@ -175,28 +144,29 @@ def test_ci_must_invoke_the_linter_and_the_type_checker(tmp_path: Path) -> None:
     project = _project(tmp_path)
     _write(project, "pyproject.toml", "")
     assert _judge("ci.lint-wired", project, decided_by=_LINT_DECIDED)[0] == FAIL  # no workflows
-    _write(
-        project, ".github/workflows/ci.yml", "jobs:\n  a:\n    steps:\n      - run: ruff check .\n"
-    )
+    _workflow(project, "ruff check .")
     verdict, why = _judge("ci.lint-wired", project, decided_by=_LINT_DECIDED)
     assert (verdict, "python: mypy" in why) == (FAIL, True)
-    _write(
-        project, ".github/workflows/ci.yml", "      - run: ruff check .\n      - run: mypy src\n"
-    )
+    _workflow(project, "ruff check .", "mypy src")
     assert _judge("ci.lint-wired", project, decided_by=_LINT_DECIDED)[0] == PASS
 
 
 def test_a_tool_named_only_in_a_comment_is_not_wired(tmp_path: Path) -> None:
     project = _project(tmp_path)
     _write(project, "pyproject.toml", "")
-    _write(project, ".github/workflows/ci.yml", "# ruff and mypy\n      - run: echo hi\n")
+    _workflow(project, "echo hi")
+    _write(
+        project,
+        ".github/workflows/ci.yml",
+        "# ruff check . and mypy src\n" + (project.path / ".github/workflows/ci.yml").read_text(),
+    )
     assert _judge("ci.lint-wired", project, decided_by=_LINT_DECIDED)[0] == FAIL
 
 
 def test_a_workflow_that_calls_a_runner_is_judged_by_the_runner_file(tmp_path: Path) -> None:
     project = _project(tmp_path)
     _write(project, "pyproject.toml", "")
-    _write(project, ".github/workflows/ci.yml", "      - run: just ci\n")
+    _workflow(project, "just ci")
     _write(project, "justfile", "ci:\n    ruff check .\n    mypy src\n")
     verdict, _ = _judge("ci.lint-wired", project, decided_by=_LINT_DECIDED)
     assert verdict == PASS
@@ -206,7 +176,9 @@ def test_a_reusable_workflow_hides_the_invocations_so_it_is_unknown(tmp_path: Pa
     project = _project(tmp_path)
     _write(project, "pyproject.toml", "")
     _write(
-        project, ".github/workflows/ci.yml", "    uses: acme/shared/.github/workflows/lint.yml@v1\n"
+        project,
+        ".github/workflows/ci.yml",
+        "on: push\njobs:\n  lint:\n    uses: acme/shared/.github/workflows/lint.yml@v1\n",
     )
     assert _judge("ci.lint-wired", project, decided_by=_LINT_DECIDED)[0] == UNKNOWN
 
@@ -282,7 +254,9 @@ def test_eslint_must_name_the_presets_the_register_names(tmp_path: Path) -> None
     _write(
         project,
         "eslint.config.js",
-        "strictTypeChecked stylisticTypeChecked import security from 'eslint-plugin-security'",
+        "import security from 'eslint-plugin-security';\n"
+        "export default [tseslint.configs.strictTypeChecked,"
+        " tseslint.configs.stylisticTypeChecked, security.configs.recommended];\n",
     )
     assert _judge("node.eslint", project, requirement)[0] == PASS
 
@@ -367,7 +341,7 @@ def test_clippy_needs_denied_warnings_and_pedantic(tmp_path: Path) -> None:
     _write(project, "Cargo.toml", "[package]\nname = 'x'\n")
     requirement = "clippy runs with warnings denied (-D warnings) and the pedantic group on"
     assert _judge("rust.clippy", project, requirement)[0] == FAIL
-    _write(project, ".github/workflows/ci.yml", "      - run: cargo clippy -- -D warnings\n")
+    _workflow(project, "cargo clippy -- -D warnings")
     verdict, why = _judge("rust.clippy", project, requirement)
     assert (verdict, why) == (FAIL, "the pedantic group is not on")
     _write(project, "Cargo.toml", "[lints.clippy]\npedantic = { level = 'warn', priority = -1 }\n")

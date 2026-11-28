@@ -34,7 +34,9 @@ from projects_orchestrator.adapters.rulesets import (
     RepoFacts,
     judge_rulesets,
 )
-from projects_orchestrator.drift import hook_health
+from projects_orchestrator.drift import HOOKS_SOURCE_DIR, _hooks_dir, hook_health
+from projects_orchestrator.posture_ci import scan_ci
+from projects_orchestrator.posture_tree import MARKERS
 
 if TYPE_CHECKING:
     from projects_orchestrator.descriptor import ProjectDescriptor
@@ -44,13 +46,6 @@ _log = logging.getLogger(__name__)
 
 Verdict = tuple[str, str]
 
-#: The language a marker file proves is in the tree.
-_MARKERS: dict[str, tuple[str, ...]] = {
-    "node": ("package.json", "tsconfig.json"),
-    "python": ("pyproject.toml", "setup.py", "setup.cfg"),
-    "go": ("go.mod",),
-    "rust": ("Cargo.toml",),
-}
 _ALIASES = {
     "node": "node",
     "javascript": "node",
@@ -62,28 +57,6 @@ _ALIASES = {
     "golang": "go",
     "rust": "rust",
 }
-#: Directories whose contents are not the project's own code.
-_PRUNE = frozenset(
-    {
-        "node_modules",
-        "vendor",
-        "third_party",
-        "fixtures",
-        "testdata",
-        "tests",
-        "test",
-        "examples",
-        "docs",
-        "templates",
-        "dist",
-        "build",
-        "venv",
-        "env",
-        "site-packages",
-        "__pycache__",
-    }
-)
-_MAX_DEPTH = 2
 _MAX_EXTENDS = 8
 
 
@@ -99,6 +72,8 @@ class Context:
         languages: Language -> marker files proving it is in the tree.
         facts: Origin and GitHub facts for the repository.
         gh: The ``gh`` runner (injectable for tests).
+        scan_gaps: Why the tree scan may be incomplete (unreadable folders, a search cut short, a marker
+            only under a fixture-like folder); a verdict resting on an absence turns UNKNOWN when any exist.
     """
 
     descriptor: ProjectDescriptor
@@ -108,6 +83,7 @@ class Context:
     languages: dict[str, list[str]]
     facts: RepoFacts
     gh: GhRunner
+    scan_gaps: tuple[str, ...] = ()
 
     @property
     def root(self) -> Path:
@@ -127,33 +103,6 @@ def _read(path: Path) -> str:
     except OSError as exc:
         _log.debug("cannot read %s: %r", path, exc)
         return ""
-
-
-def _walk(root: Path) -> list[tuple[Path, list[str]]]:
-    """Directories of the tree down to ``_MAX_DEPTH``, with their file names; own-project subtrees pruned."""
-    found: list[tuple[Path, list[str]]] = []
-    for here, dirs, files in os.walk(root):
-        depth = len(Path(here).relative_to(root).parts)
-        dirs[:] = sorted(
-            d
-            for d in dirs
-            if depth < _MAX_DEPTH
-            and not d.startswith(".")
-            and d not in _PRUNE
-            and not (Path(here) / d / ".agents" / "config.yaml").exists()
-        )
-        found.append((Path(here), files))
-    return found
-
-
-def detect_languages(root: Path) -> dict[str, list[str]]:
-    """Language -> sorted marker paths (relative) for every language present in the tree."""
-    present: dict[str, list[str]] = {}
-    for here, files in _walk(root):
-        for lang, names in _MARKERS.items():
-            hits = [str((here / n).relative_to(root)) for n in names if n in files]
-            present.setdefault(lang, []).extend(hits)
-    return {lang: sorted(hits) for lang, hits in present.items() if hits}
 
 
 def _dirs_of(ctx: Context, lang: str, *names: str) -> list[Path]:
@@ -235,7 +184,7 @@ def _declared(ctx: Context) -> set[str]:
     names: set[str] = set()
     variables = _section(ctx, "scaffold", "variables")
     if isinstance(variables, dict):
-        names |= {lang for lang in _MARKERS if variables.get(lang)}
+        names |= {lang for lang in MARKERS if variables.get(lang)}
     for value in (_section(ctx, "project", "language"), _section(ctx, "language")):
         if normalize_language(value):
             names.add(normalize_language(value))
@@ -250,6 +199,12 @@ def judge_language(ctx: Context) -> Verdict:
     if missing:
         proofs = [f"{lang} ({ctx.languages[lang][0]})" for lang in missing]
         return FAIL, "present in the tree but not declared: " + ", ".join(proofs)
+    if ctx.scan_gaps:
+        return (
+            UNKNOWN,
+            "no undeclared language found, but the tree scan was incomplete: "
+            + "; ".join(ctx.scan_gaps),
+        )
     return PASS, "every language in the tree is declared: " + (
         ", ".join(sorted(ctx.languages)) or "none present"
     )
@@ -271,115 +226,131 @@ def judge_codeowners(ctx: Context) -> Verdict:
     return FAIL, "no .github/CODEOWNERS, CODEOWNERS or docs/CODEOWNERS"
 
 
+def _hook_names(ctx: Context) -> list[str]:
+    """The hooks the repo ships: the contract's ``hooks.expected`` list, else the tracked folder's files."""
+    declared = list(ctx.descriptor.hooks_expected)
+    if declared:
+        return declared
+    try:
+        return sorted(p.name for p in (ctx.root / HOOKS_SOURCE_DIR).iterdir() if p.is_file())
+    except OSError:
+        # expected: an unreadable tracked folder leaves nothing to compare; hook_health already judged presence
+        return []
+
+
 def judge_hooks(ctx: Context) -> Verdict:
-    """``hooks.installed``: the fleet's hook_health says ok."""
+    """``hooks.installed``: each shipped hook is installed, runnable and (where a tracked copy exists) current.
+
+    ``hook_health`` answers ``ok`` when a byte comparison could not be made (an
+    unreadable file counts as "not known to differ"), so the judge reads each pair
+    itself: an unreadable copy is UNKNOWN, never PASS; a hook without the execute
+    bit is installed but git does not run it, which is a FAIL.
+    """
     health = hook_health(ctx.descriptor)
-    if health == "ok":
-        return PASS, "all shipped git hooks are installed and current"
     if health == "-":
         return FAIL, "the repo ships no git hooks (.github/hooks is empty or absent)"
-    return FAIL, f"git hooks are {health} in the clone"
+    if health != "ok":
+        return FAIL, f"git hooks are {health} in the clone"
+    installed_dir = _hooks_dir(ctx.root)
+    failing: list[str] = []
+    unreadable: list[str] = []
+    uncompared = 0
+    for name in _hook_names(ctx):
+        installed, tracked = installed_dir / name, ctx.root / HOOKS_SOURCE_DIR / name
+        try:
+            data = installed.read_bytes()
+            same = tracked.read_bytes() == data if tracked.is_file() else None
+        except OSError as exc:
+            unreadable.append(f"{name} ({exc.strerror or exc})")
+            continue
+        uncompared += same is None
+        if same is False:
+            failing.append(f"{name} differs from .github/hooks")
+        if not os.access(installed, os.X_OK):
+            failing.append(f"{name} is installed but not executable, so git does not run it")
+    if failing:
+        return FAIL, "; ".join(failing)
+    if unreadable:
+        return UNKNOWN, "could not read to compare: " + ", ".join(unreadable)
+    note = f" ({uncompared} with no tracked copy to compare)" if uncompared else ""
+    return PASS, "every shipped git hook is installed, executable and current" + note
 
 
 # --- CI wiring -------------------------------------------------------------------------------------------------
 
-_LINT_TOOLS: dict[str, tuple[tuple[str, str], ...]] = {
-    "node": (("eslint", r"\beslint\b"), ("tsc", r"\btsc\b")),
-    "python": (("ruff", r"\bruff\b"), ("mypy", r"\bmypy\b")),
-    "go": (("golangci-lint", r"golangci-lint"),),
-    "rust": (("cargo clippy", r"cargo\s+clippy"),),
+#: The checking tools CI must run per language. The register row must name every one of them (see the judge).
+_LINT_TOOLS: dict[str, tuple[str, ...]] = {
+    "node": ("eslint", "tsc"),
+    "python": ("ruff", "mypy"),
+    "go": ("golangci-lint",),
+    "rust": ("cargo clippy",),
 }
-_WRAPPERS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    (r"\bjust\b", ("justfile", "Justfile", ".justfile")),
-    (r"\bmake\b", ("Makefile", "makefile", "GNUmakefile")),
-    (r"\b(?:npm|pnpm|yarn|bun)\b", ("package.json",)),
-)
-_REUSABLE = re.compile(r"^\s*uses:\s*\S+/\.github/workflows/", re.MULTILINE)
 
 
-def _uncommented(text: str) -> str:
-    """``text`` without whole-line ``#`` comments (a tool named in a comment is not run)."""
-    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
-
-
-def _workflow_texts(root: Path) -> list[str]:
-    """Uncommented text of every workflow file."""
-    folder = root / ".github" / "workflows"
-    try:
-        files = sorted(p for p in folder.iterdir() if p.suffix in {".yml", ".yaml"})
-    except OSError:
-        # expected: no .github/workflows folder means no workflow files, which the judge reports
-        return []
-    return [_uncommented(_read(p)) for p in files]
-
-
-def _wrapper_texts(root: Path, workflows: str) -> list[tuple[str, str]]:
-    """``(name, text)`` of each task runner file a workflow invokes."""
-    out: list[tuple[str, str]] = []
-    for pattern, names in _WRAPPERS:
-        if not re.search(pattern, workflows):
-            continue
-        out.extend((n, _uncommented(_read(root / n))) for n in names if (root / n).is_file())
-    return out
-
-
-def _wanted_tools(ctx: Context, lang: str) -> list[tuple[str, str]]:
-    """The linters of ``lang`` that this row's own text names."""
-    return [(n, p) for n, p in _LINT_TOOLS.get(lang, ()) if n in ctx.row.decided_by]
+def _hidden(scan: Any) -> list[str]:
+    """Why a tool that was not found might still be run: what the CI scan could not read."""
+    why = list(scan.unresolved) + list(scan.problems)
+    if scan.reusable:
+        why.append("a workflow calls a reusable workflow of another repository")
+    return why
 
 
 def judge_ci_lint(ctx: Context) -> Verdict:
-    """``ci.lint-wired``: workflows invoke each language's linter and type checker, directly or via a runner."""
+    """``ci.lint-wired``: CI runs each language's linter and type checker (a real invocation, through a runner if need be)."""
     langs = sorted(set(ctx.languages) | _declared(ctx))
     if not langs:
+        if ctx.scan_gaps:
+            return UNKNOWN, "no language found, but the tree scan was incomplete: " + "; ".join(
+                ctx.scan_gaps
+            )
         return PASS, "no language in the tree, nothing to wire"
-    workflows = "\n".join(_workflow_texts(ctx.root))
-    if not workflows.strip():
+    scan = scan_ci(ctx.root)
+    if not scan.has_workflows:
         return FAIL, "no workflow files under .github/workflows"
-    wrappers = _wrapper_texts(ctx.root, workflows)
-    missing: list[str] = []
-    for lang in langs:
-        wanted = _wanted_tools(ctx, lang)
-        if not wanted:
-            return UNKNOWN, f"the register row names no linter for {lang}"
-        for name, pattern in wanted:
-            if not (
-                re.search(pattern, workflows) or any(re.search(pattern, t) for _, t in wrappers)
-            ):
-                missing.append(f"{lang}: {name}")
-    if missing and _REUSABLE.search(workflows):
-        return (
-            UNKNOWN,
-            "a reusable workflow hides the invocations; not found in this repo: "
-            + ", ".join(missing),
-        )
+    dropped = [
+        t for lang in langs for t in _LINT_TOOLS.get(lang, ()) if t not in ctx.row.decided_by
+    ]
+    if dropped:
+        return UNKNOWN, "the register row no longer names " + ", ".join(
+            dropped
+        ) + ", so what to require is unknown"
+    missing = [
+        f"{lang}: {t}" for lang in langs for t in _LINT_TOOLS.get(lang, ()) if t not in scan.tools
+    ]
     if missing:
-        return FAIL, "no workflow (or runner it invokes) runs " + ", ".join(missing)
-    return PASS, "workflows run " + ", ".join(
-        f"{n}" for lang in langs for n, _ in _wanted_tools(ctx, lang)
-    )
+        hidden = _hidden(scan)
+        if hidden:
+            return UNKNOWN, "not found: " + ", ".join(missing) + "; could not read: " + "; ".join(
+                hidden
+            )
+        return FAIL, "no gating workflow step (or runner it calls) runs " + ", ".join(missing)
+    if ctx.scan_gaps:
+        return UNKNOWN, "CI runs the tools, but the tree scan was incomplete: " + "; ".join(
+            ctx.scan_gaps
+        )
+    return PASS, "CI runs " + ", ".join(t for lang in langs for t in _LINT_TOOLS.get(lang, ()))
 
 
 # --- node ------------------------------------------------------------------------------------------------------
 
 
-def _strip_jsonc(text: str) -> str:
-    """Remove ``//`` and ``/* */`` comments and trailing commas outside strings."""
+def _strip_comments(text: str, *, hash_comments: bool = False) -> str:
+    """Remove ``//`` and ``/* */`` comments (and ``#`` ones for YAML) outside quoted strings."""
     out: list[str] = []
-    i, n, in_str = 0, len(text), False
+    i, n, quote = 0, len(text), ""
     while i < n:
         ch = text[i]
-        if in_str:
+        if quote:
             out.append(ch)
             if ch == "\\" and i + 1 < n:
                 out.append(text[i + 1])
                 i += 1
-            elif ch == '"':
-                in_str = False
-        elif ch == '"':
-            in_str = True
+            elif ch == quote:
+                quote = ""
+        elif ch in {'"', "'", "`"}:
+            quote = ch
             out.append(ch)
-        elif text.startswith("//", i):
+        elif text.startswith("//", i) or (hash_comments and ch == "#"):
             i = text.find("\n", i) - 1 if "\n" in text[i:] else n
         elif text.startswith("/*", i):
             end = text.find("*/", i + 2)
@@ -387,7 +358,12 @@ def _strip_jsonc(text: str) -> str:
         else:
             out.append(ch)
         i += 1
-    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+    return "".join(out)
+
+
+def _strip_jsonc(text: str) -> str:
+    """Remove comments and trailing commas from JSON with comments."""
+    return re.sub(r",(\s*[}\]])", r"\1", _strip_comments(text))
 
 
 def _load_tsconfig(path: Path) -> dict[str, Any]:
@@ -536,39 +512,80 @@ _ESLINT_NAMES = (
 
 
 def _eslint_configs(ctx: Context) -> list[tuple[str, str]]:
-    """``(relative path, text)`` of every ESLint configuration in the tree."""
+    """``(relative path, comment-stripped text)`` of every ESLint configuration in the tree."""
     found: list[tuple[str, str]] = []
     for folder in _dirs_of(ctx, "node", "package.json", "tsconfig.json"):
-        found.extend(
-            (str((folder / n).relative_to(ctx.root)), _read(folder / n))
-            for n in _ESLINT_NAMES
-            if (folder / n).is_file()
-        )
-        pkg = _read(folder / "package.json")
-        if '"eslintConfig"' in pkg:
-            found.append((str((folder / "package.json").relative_to(ctx.root)), pkg))
+        for name in _ESLINT_NAMES:
+            if (folder / name).is_file():
+                text = _strip_comments(
+                    _read(folder / name), hash_comments=name.endswith(("yml", "yaml"))
+                )
+                found.append((str((folder / name).relative_to(ctx.root)), text))
+        try:
+            inline = json.loads(_read(folder / "package.json") or "{}").get("eslintConfig")
+        except (ValueError, AttributeError):
+            inline = None  # expected: an unparseable package.json carries no readable eslintConfig
+        if inline is not None:
+            found.append((str((folder / "package.json").relative_to(ctx.root)), json.dumps(inline)))
     return found
 
 
+def _preset_used(text: str, name: str) -> bool:
+    """Whether the config REFERENCES the typescript-eslint preset ``name`` (a mention in a string or comment is not)."""
+    kebab = re.sub(r"(?<!^)([A-Z])", r"-\1", name).lower()
+    return bool(
+        re.search(rf"configs\s*\.\s*{name}\b", text)
+        or re.search(rf"configs\s*\[\s*['\"]{name}['\"]\s*\]", text)
+        or re.search(rf"plugin:@typescript-eslint/{kebab}['\"]", text)
+    )
+
+
+_SECURITY_IMPORTS = (
+    r"import\s+(?:\*\s+as\s+)?(\w+)\s+from\s+['\"][^'\"]*security[^'\"]*['\"];?",
+    r"(?:const|let|var)\s+(\w+)\s*=\s*require\(\s*['\"][^'\"]*security[^'\"]*['\"]\s*\);?",
+)
+
+
+def _security_used(text: str) -> bool:
+    """Whether a security plugin is wired in: an import that is used again, or the legacy ``plugin:security/`` forms."""
+    if "plugin:security/" in text or re.search(r"plugins\s*:\s*\[[^\]]*['\"]security['\"]", text):
+        return True
+    for pattern in _SECURITY_IMPORTS:
+        for match in re.finditer(pattern, text):
+            rest = text.replace(match.group(0), "", 1)
+            if re.search(rf"\b{re.escape(match.group(1))}\b", rest):
+                return True
+    return False
+
+
 def judge_eslint(ctx: Context) -> Verdict:
-    """``node.eslint``: typescript-eslint strict and stylistic type-checked plus a security plugin."""
+    """``node.eslint``: typescript-eslint strict and stylistic type-checked plus a security plugin.
+
+    Strength: a static read of the comment-stripped config. A preset counts when it is
+    referenced as ``configs.<preset>`` (or the legacy ``plugin:@typescript-eslint/<kebab>``
+    extends); a security plugin counts when its import is used again, or via the legacy
+    ``plugin:security/`` or ``plugins: ['security']`` forms. The config is not executed, so a
+    shared config pulled in from a package is not seen and reads as missing (FAIL).
+    """
     wanted = re.findall(r"\b[a-z]+(?:[A-Z][a-z]+)+\b", ctx.row.requirement)
-    if "security" in ctx.row.requirement:
-        wanted.append("security")
-    if not wanted:
+    need_security = "security" in ctx.row.requirement
+    if not wanted and not need_security:
         return UNKNOWN, "the register row names no ESLint preset that could be read"
     configs = _eslint_configs(ctx)
     if not configs:
         return FAIL, "no ESLint configuration file in the tree"
     best: tuple[str, list[str]] | None = None
     for rel, text in configs:
-        absent = [w for w in wanted if w not in text]
+        absent = [w for w in wanted if not _preset_used(text, w)]
+        if need_security and not _security_used(text):
+            absent.append("a used security plugin")
         if not absent:
-            return PASS, f"{rel} names {', '.join(wanted)}"
+            what = [*wanted, *(["a security plugin"] if need_security else [])]
+            return PASS, f"{rel} references {', '.join(what)}"
         if best is None or len(absent) < len(best[1]):
             best = (rel, absent)
     assert best is not None  # noqa: S101 — configs is non-empty here
-    return FAIL, f"{best[0]} does not name {', '.join(best[1])}"
+    return FAIL, f"{best[0]} does not reference {', '.join(best[1])}"
 
 
 # --- python ----------------------------------------------------------------------------------------------------
@@ -754,8 +771,81 @@ def judge_golangci(ctx: Context) -> Verdict:
     return _worst(verdicts) if verdicts else (FAIL, "no .golangci.yml")
 
 
+_ON = {"warn", "deny", "forbid"}
+_LEVELS = {
+    "-A": "allow",
+    "--allow": "allow",
+    "-D": "deny",
+    "--deny": "deny",
+    "-W": "warn",
+    "--warn": "warn",
+}
+
+
+def _cargo_level(value: object) -> str:
+    """A Cargo lint level from ``"warn"`` or ``{level = "warn"}``."""
+    if isinstance(value, dict):
+        value = value.get("level")
+    return value if isinstance(value, str) else ""
+
+
+def _table(value: object) -> dict[str, Any]:
+    """``value`` when it is a table, else an empty one."""
+    return value if isinstance(value, dict) else {}
+
+
+def _cargo_levels(ctx: Context) -> tuple[list[str], list[str], list[str]]:
+    """``(pedantic levels, warnings levels, unreadable files)`` over every Cargo.toml of the tree."""
+    pedantic: list[str] = []
+    warnings: list[str] = []
+    unreadable: list[str] = []
+    for folder in _dirs_of(ctx, "rust", "Cargo.toml"):
+        try:
+            data = _toml(folder / "Cargo.toml")
+        except (ValueError, OSError) as exc:
+            unreadable.append(f"Cargo.toml ({exc.__class__.__name__})")
+            continue
+        for lints in (
+            _table(data.get("lints")),
+            _table(_table(data.get("workspace")).get("lints")),
+        ):
+            pedantic.append(_cargo_level(_table(lints.get("clippy")).get("pedantic")))
+            warnings.append(_cargo_level(_table(lints.get("rust")).get("warnings")))
+    return [p for p in pedantic if p], [w for w in warnings if w], unreadable
+
+
+def _clippy_flags(
+    commands: tuple[tuple[str, ...], ...], rustflags: tuple[str, ...]
+) -> dict[str, list[str]]:
+    """The lint level each ``cargo clippy`` command ends up with, per subject (last flag wins in a command)."""
+    outcome: dict[str, list[str]] = {"warnings": [], "pedantic": []}
+    denied = any(re.search(r"-D\s*warnings|--deny[ =]warnings", f) for f in rustflags)
+    for command in commands:
+        if command[:2] != ("cargo", "clippy"):
+            continue
+        levels = {"warnings": "deny" if denied else "", "pedantic": ""}
+        flags = command[2:]
+        for index, flag in enumerate(flags):
+            match = re.fullmatch(r"(-[ADW]|--allow|--deny|--warn)=?(.*)", flag)
+            if match is None:
+                continue
+            lint = match.group(2) or (flags[index + 1] if index + 1 < len(flags) else "")
+            if lint == "warnings":
+                levels["warnings"] = _LEVELS[match.group(1)]
+            elif lint in {"clippy::pedantic", "pedantic"}:
+                levels["pedantic"] = _LEVELS[match.group(1)]
+        for subject, level in levels.items():
+            outcome[subject].append(level)
+    return outcome
+
+
 def judge_clippy(ctx: Context) -> Verdict:
-    """``rust.clippy``: warnings denied and the pedantic group on, in Cargo.toml or the CI invocation."""
+    """``rust.clippy``: warnings denied and the pedantic group on, in Cargo.toml or in the CI clippy invocation.
+
+    The CI invocation is found the way ``ci.lint-wired`` finds it (workflow steps, followed through a
+    task runner). An explicit ``-A``/``allow`` of either lint, in a command or in Cargo.toml, is a FAIL
+    even when something else turns it on: the setting is contradicted, not met.
+    """
     need_deny = "-D warnings" in ctx.row.requirement
     need_pedantic = "pedantic" in ctx.row.requirement
     if not (need_deny or need_pedantic):
@@ -763,21 +853,22 @@ def judge_clippy(ctx: Context) -> Verdict:
             UNKNOWN,
             "the register row names neither a deny nor a pedantic requirement that could be read",
         )
-    texts = _workflow_texts(ctx.root)
-    cargo = ""
-    for folder in _dirs_of(ctx, "rust", "Cargo.toml"):
-        cargo += _read(folder / "Cargo.toml")
-    workflows = "\n".join(texts)
+    scan = scan_ci(ctx.root)
+    ci = _clippy_flags(scan.commands, scan.rustflags)
+    pedantic, warnings, unreadable = _cargo_levels(ctx)
     gaps: list[str] = []
-    if need_deny and not (
-        re.search(r"clippy[^\n]*(?:-D\s*warnings|-Dwarnings)", workflows)
-        or re.search(r"^warnings\s*=\s*\"deny\"", cargo, re.MULTILINE)
-    ):
-        gaps.append("warnings are not denied")
-    if need_pedantic and not (
-        re.search(r"^pedantic\s*=", cargo, re.MULTILINE) or "clippy::pedantic" in workflows
-    ):
-        gaps.append("the pedantic group is not on")
+    if need_deny:
+        levels = [*ci["warnings"], *warnings]
+        if "allow" in levels or not any(level in {"deny", "forbid"} for level in levels):
+            gaps.append("warnings are not denied")
+    if need_pedantic:
+        levels = [*ci["pedantic"], *pedantic]
+        if "allow" in levels or not any(level in _ON for level in levels):
+            gaps.append("the pedantic group is not on")
+    if gaps and (unreadable or scan.unresolved or scan.problems or scan.reusable):
+        return UNKNOWN, "; ".join(gaps) + "; could not read: " + "; ".join(
+            [*unreadable, *_hidden(scan)]
+        )
     return (FAIL, "; ".join(gaps)) if gaps else (PASS, "clippy denies warnings with pedantic on")
 
 
