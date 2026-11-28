@@ -113,6 +113,11 @@ def _resolve(base: Path, value: str) -> Path:
     return path if path.is_absolute() else (base / path).resolve()
 
 
+#: The check ids a ``disabled_checks`` entry can switch off: the ones a check actually reads. Add an id here
+#: only together with the code that reads it; an id outside this set is warned about, never silently kept.
+DISABLEABLE_CHECKS = frozenset({"check.posture"})
+
+
 def _disabled_checks(value: object) -> tuple[tuple[str, ...], str]:
     """``(check ids, warning)`` from the ``disabled_checks`` key: a list of ids, or one id as plain text.
 
@@ -172,6 +177,12 @@ def load_fleet_config(fleet_file: Path) -> FleetConfig:
         warnings = (*warnings, f"{exc} — the models table is ignored, defaults apply")
         model_table = dict(DEFAULT_TABLE)
     disabled, disabled_warning = _disabled_checks(raw.get("disabled_checks"))
+    unknown = sorted(set(disabled) - DISABLEABLE_CHECKS)
+    if unknown and not disabled_warning:
+        disabled_warning = (
+            f"disabled_checks names {', '.join(unknown)}, which no check reads"
+            f" (only {', '.join(sorted(DISABLEABLE_CHECKS))} can be switched off) — it switches nothing"
+        )
     if disabled_warning:
         warnings = (*warnings, disabled_warning)
     return FleetConfig(

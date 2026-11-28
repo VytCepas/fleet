@@ -201,13 +201,45 @@ def _tokens(line: str) -> list[tuple[list[str], str]] | None:
     return groups
 
 
+def _certain_failure(tokens: list[str]) -> bool:
+    """Whether a command certainly ends the step in failure: ``false``, a bare ``exit``, ``exit $?`` or ``exit N`` with N not 0."""
+    tokens = [t for t in tokens if t not in {"{", "}"}]
+    if tokens[:1] == ["false"]:
+        return True
+    if tokens[:1] != ["exit"]:
+        return False
+    argument = tokens[1] if len(tokens) > 1 else ""
+    return argument in {"", "$?"} or (argument.isdigit() and int(argument) != 0)
+
+
+def _right_side_fails(groups: list[tuple[list[str], str]], start: int) -> bool:
+    """Whether the right side of an ``||`` (a command, a ``( )`` or a ``{ }`` block) certainly fails the step."""
+    index = start
+    while index < len(groups) and not groups[index][0]:
+        index += 1
+    if index >= len(groups):
+        return False
+    if groups[index][0][:1] != ["{"]:
+        return _certain_failure(groups[index][0])
+    for tokens, _ in groups[index:]:
+        if _certain_failure(tokens):
+            return True
+        if "}" in tokens:
+            break
+    return False
+
+
 def _gating(groups: list[tuple[list[str], str]]) -> Iterator[list[str]]:
-    """The commands of a line whose failure fails the line: not ``x || true``, not after ``||``, not before ``|``."""
+    """The commands of a line whose failure fails the line.
+
+    Not a command before ``|`` (the pipeline's status is the right side's), not one after ``||`` (it
+    only runs when the left failed), and not one before an ``||`` unless that right side certainly
+    fails the step: ``cmd || echo ok`` and ``cmd || exit 0`` mask the failure, ``cmd || exit 1`` does not.
+    """
     previous = ""
     for index, (tokens, operator) in enumerate(groups):
-        following = groups[index + 1][0][:1] if index + 1 < len(groups) else []
-        swallowed = operator == "||" and following[:1] in (["true"], [":"], ["exit"])
-        if tokens and previous != "||" and operator != "|" and not swallowed:
+        masked = operator == "||" and not _right_side_fails(groups, index + 1)
+        if tokens and previous != "||" and operator != "|" and not masked:
             yield tokens
         previous = operator
 

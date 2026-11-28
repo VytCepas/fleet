@@ -475,6 +475,7 @@ Bounded thread-pool fan-out for per-project engine work.
 - `class PostureReport` — One project's posture.
 - `def load_register` — Read a register file; raises :class:`RegisterError` when it is absent, unreadable or empty.
 - `def resolve_register` — The register to read: ``override``, else ``contracts/posture.tsv`` of the fleet's register project.
+- `def disabled_from_env` — Check ids named in ``PO_DISABLED_CHECKS`` (comma-separated).
 - `def disabled_checks` — Check ids switched off by ``fleet.yaml`` ``disabled_checks`` or ``PO_DISABLED_CHECKS``.
 - `def load_exceptions` — ``({id: reason}, warnings)`` from ``.agents/posture-exceptions.tsv`` (``id<TAB>reason``); no reason, no exception.
 - `def judge_project` — Judge one project against every row; never raises.

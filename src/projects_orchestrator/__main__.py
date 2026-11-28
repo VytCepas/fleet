@@ -116,6 +116,7 @@ from projects_orchestrator.notify import (
 from projects_orchestrator.observability import filter_since, load_events
 from projects_orchestrator.pool import map_ordered
 from projects_orchestrator.registry import (
+    DISABLEABLE_CHECKS,
     REGISTRY_FILENAME,
     ROOT_ENV_NAME,
     SCAN_ROOT_ERROR,
@@ -655,11 +656,18 @@ def _posture_error(args: argparse.Namespace, message: str) -> int:
 def _cmd_posture(args: argparse.Namespace) -> int:
     """Judge each project against the posture register (``check.posture``).
 
-    Exits 0 when every row of every project is PASS, EXCEPTED or N/A, 1 when any
-    row is FAIL or UNKNOWN (UNKNOWN is never a pass), 2 when the register cannot
-    be read or the project is unknown. A switched-off check says so and exits 0.
+    Exit 0: every row of every project is PASS, EXCEPTED or N/A, or the check is
+    switched off (it says so). Exit 1: any row is FAIL or UNKNOWN (UNKNOWN is never a
+    pass). Exit 2: nothing could be judged: the register cannot be read, the named
+    project is unknown, or the fleet resolved to no projects (the same rule as
+    ``audit`` and ``hardening``, #204).
     """
     fleet = _discover(args)
+    for unknown in sorted(posture_check.disabled_from_env() - DISABLEABLE_CHECKS):
+        print(
+            f"warning: {posture_check.DISABLE_ENV} names {unknown}, which no check reads — it switches nothing",
+            file=sys.stderr,
+        )
     off = posture_check.disabled_checks(fleet.config.disabled_checks)
     if posture_check.CHECK_ID in off:
         if args.json:

@@ -26,9 +26,10 @@ exclude: []
 # scripts / pyproject / Cargo.toml / go.mod conventions. Off by default.
 include_plain_repos: false
 
-# Checks to switch off, by control id. A switched-off check says so when it runs.
-# `check.posture` is the posture register audit (`projects-orchestrator posture`);
-# PO_DISABLED_CHECKS=check.posture does the same from the environment.
+# Checks to switch off, by control id. Only the ids a check reads work: today that is
+# `check.posture` alone (`projects-orchestrator posture`; PO_DISABLED_CHECKS=check.posture
+# does the same from the environment). Any other id is warned about, never silently kept.
+# A switched-off check says so when it runs.
 disabled_checks: []
 #  - check.posture
 

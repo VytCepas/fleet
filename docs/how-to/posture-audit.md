@@ -40,7 +40,13 @@ never reports a clean fleet for want of a register.
 | `EXCEPTED` | A FAIL the repo recorded in `.agents/posture-exceptions.tsv` (`id<TAB>reason`). Shown with its reason and the evidence it covers. An exception with no reason is not applied. | 0 |
 | `N/A` | A language row on a tree without that language. | 0 |
 
-The exit is 2 for an unreadable register or an unknown project.
+Exit codes, in full:
+
+| Exit | When |
+|---|---|
+| 0 | every row of every project is `PASS`, `EXCEPTED` or `N/A`; or the check is switched off (it says so) |
+| 1 | any row is `FAIL` or `UNKNOWN` |
+| 2 | nothing could be judged: the register cannot be read, the named project is unknown, or the fleet resolved to no projects (as for `audit` and `hardening`) |
 
 ## The GitHub row
 
@@ -110,7 +116,7 @@ disabled_checks:
 ```
 
 or `PO_DISABLED_CHECKS=check.posture` in the environment (comma-separated for
-several ids). In `fleet.yaml` the value may be a list or one id as text; anything
+several ids). Only `check.posture` is read today; any other id is warned about on stderr and switches nothing. In `fleet.yaml` the value may be a list or one id as text; anything
 else is warned about and ignored, never silently.
 
 ## Why a command of its own

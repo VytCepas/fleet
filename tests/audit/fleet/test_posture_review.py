@@ -601,3 +601,83 @@ def test_a_shell_dash_c_string_is_analysed_as_commands(tmp_path: Path) -> None:
     assert _judge("ci.lint-wired", project, decided_by=_PY)[0] == PASS
     _workflow(project, 'bash -c "pip install ruff mypy"')
     assert _judge("ci.lint-wired", project, decided_by=_PY)[0] == FAIL
+
+
+# --- 12, 13. `||` decides whether a command gates ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        ['ruff check . || echo "lint warnings only"', "mypy src || printf done"],
+        ["ruff check . || exit 0", "mypy src || exit 0"],
+        ["ruff check . || (echo hint)", "mypy src || notify-send hint"],
+        ["ruff check . || { echo hint; }", "mypy src || :"],
+    ],
+    ids=["echo-printf", "exit-0", "subshell-and-command", "brace-group-and-colon"],
+)
+def test_12_an_or_branch_that_can_succeed_masks_the_failure(
+    tmp_path: Path, steps: list[str]
+) -> None:
+    project = _project(tmp_path)
+    _write(project, "pyproject.toml", "")
+    _workflow(project, *steps)
+    assert _judge("ci.lint-wired", project, decided_by=_PY)[0] == FAIL
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        ["ruff check . || exit 1", "mypy src || exit 2"],
+        ["ruff check . || false", "mypy src || exit"],
+        ['ruff check . || { echo "fix lint"; exit 1; }', "mypy src || exit $?"],
+    ],
+    ids=["exit-nonzero", "false-and-bare-exit", "brace-group-with-exit"],
+)
+def test_13_an_or_branch_that_certainly_fails_keeps_the_command_gating(
+    tmp_path: Path, steps: list[str]
+) -> None:
+    project = _project(tmp_path)
+    _write(project, "pyproject.toml", "")
+    _workflow(project, *steps)
+    assert _judge("ci.lint-wired", project, decided_by=_PY)[0] == PASS
+
+
+# --- 14. disabled_checks names only what a check reads --------------------------------------------------------------
+
+
+def test_14_an_id_no_check_reads_is_warned_about_not_silently_accepted(tmp_path: Path) -> None:
+    fleet_file = tmp_path / "fleet.yaml"
+    fleet_file.write_text("disabled_checks: [check.posture, check.lint]\n", encoding="utf-8")
+    config = load_fleet_config(fleet_file)
+    assert config.disabled_checks == ("check.posture", "check.lint")
+    warning = " ".join(config.warnings)
+    assert "check.lint" in warning
+    assert "names check.lint," in warning  # the valid id is not blamed
+
+
+def test_14_the_environment_switch_warns_the_same_way(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fleet = tmp_path / "fleet"
+    git_project(fleet, "alpha", origin=None)
+    monkeypatch.setenv(posture_check.DISABLE_ENV, "check.lint")
+    register = write_register(tmp_path / "p.tsv", "config.renovate")
+    assert main(["posture", "--root", str(fleet), "--posture", str(register)]) == 1  # still on
+    assert "check.lint" in capsys.readouterr().err
+
+
+# --- 15. exit codes ---------------------------------------------------------------------------------------------------
+
+
+def test_15_a_fleet_with_no_projects_is_exit_two_text_and_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delenv(posture_check.DISABLE_ENV, raising=False)
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    register = write_register(tmp_path / "p.tsv", "config.renovate")
+    args = ["posture", "--root", str(empty), "--posture", str(register)]
+    assert main(args) == 2
+    assert main([*args, "--json"]) == 2
+    capsys.readouterr()

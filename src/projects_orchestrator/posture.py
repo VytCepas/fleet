@@ -187,13 +187,17 @@ def resolve_register(override: Path | None, descriptors: Iterable[ProjectDescrip
     )
 
 
+def disabled_from_env(env: Mapping[str, str] | None = None) -> frozenset[str]:
+    """Check ids named in ``PO_DISABLED_CHECKS`` (comma-separated)."""
+    source = os.environ if env is None else env
+    return frozenset({c.strip() for c in source.get(DISABLE_ENV, "").split(",")} - {""})
+
+
 def disabled_checks(
     configured: Iterable[str], env: Mapping[str, str] | None = None
 ) -> frozenset[str]:
     """Check ids switched off by ``fleet.yaml`` ``disabled_checks`` or ``PO_DISABLED_CHECKS``."""
-    source = os.environ if env is None else env
-    named = {c.strip() for c in source.get(DISABLE_ENV, "").split(",")}
-    return frozenset({*configured, *named} - {""})
+    return frozenset(configured) | disabled_from_env(env)
 
 
 def load_exceptions(project: Path) -> tuple[dict[str, str], list[str]]:

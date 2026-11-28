@@ -146,7 +146,7 @@ def write(project: ProjectDescriptor, rel: str, text: str) -> None:
 
 def workflow(project: ProjectDescriptor, *steps: str, extra_job: str = "") -> None:
     """Write a valid workflow whose one job has a ``run`` step per entry of ``steps``."""
-    body = "".join(f"      - run: {s}\n" for s in steps)
+    body = "".join(f"      - run: {json.dumps(s)}\n" for s in steps)
     write(
         project,
         ".github/workflows/ci.yml",
