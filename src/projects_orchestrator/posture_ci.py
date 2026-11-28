@@ -187,6 +187,7 @@ def _tokens(line: str) -> list[tuple[list[str], str]] | None:
     try:
         tokens = list(lexer)
     except ValueError:
+        # expected: a line that does not tokenise is reported by the caller as unresolved, never skipped silently
         return None
     groups: list[tuple[list[str], str]] = []
     current: list[str] = []
@@ -558,6 +559,7 @@ def _workflow_docs(root: Path) -> tuple[list[dict[str, Any]], list[str], bool]:
         try:
             doc = yaml.safe_load(text) if text is not None else None
         except yaml.YAMLError:
+            # expected: an unparseable workflow is listed in `problems`, which makes a missing tool UNKNOWN
             doc = None
         if isinstance(doc, dict):
             docs.append(doc)
