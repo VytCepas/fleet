@@ -12,6 +12,13 @@ version's only source. `tests/test_version.py` fails when they disagree.
 
 ### Added
 
+- **`posture` judges every project against the posture register** (control `check.posture`, #371).
+  One row per requirement of the scaffolder's `contracts/posture.tsv`, read from that checkout (or
+  `--posture FILE`), never copied: PASS, FAIL with the evidence, UNKNOWN with why (a refused GitHub
+  call, a file that does not parse; never a pass), EXCEPTED from `.agents/posture-exceptions.tsv`
+  with its reason shown, and N/A for a language the tree does not have. A missing register exits 2.
+  The GitHub row reads rulesets with read-only `gh api`. Off with `disabled_checks:` in
+  `fleet.yaml` or `PO_DISABLED_CHECKS`. See `docs/how-to/posture-audit.md`.
 - **The audit holds a project's justfile to the task verbs its repo-kind requires** (category
   `verbs`, control `check.repo-verbs`, standard#1428). The project declares `repo-kind:` in
   `.agents/config.yaml`; its vendored `lint-name.sh --check repo-kind` reports each missing verb

@@ -35,6 +35,7 @@ from projects_orchestrator import (
     watchdog,
     work,
 )
+from projects_orchestrator import posture as posture_check
 from projects_orchestrator.adapters import gcp
 from projects_orchestrator.adapters.cloud import (
     DEPLOY_ACTIONS,
@@ -115,6 +116,7 @@ from projects_orchestrator.notify import (
 from projects_orchestrator.observability import filter_since, load_events
 from projects_orchestrator.pool import map_ordered
 from projects_orchestrator.registry import (
+    DISABLEABLE_CHECKS,
     REGISTRY_FILENAME,
     ROOT_ENV_NAME,
     SCAN_ROOT_ERROR,
@@ -640,6 +642,61 @@ def _cmd_hardening(args: argparse.Namespace) -> int:
         _emit_json([asdict(report) for report in reports])
         return _unresolved_rc(fleet, rc)
     print(render_hardening(reports))
+    return _unresolved_rc(fleet, rc)
+
+
+def _posture_error(args: argparse.Namespace, message: str) -> int:
+    """Report a posture failure that is not a verdict (no register, unknown project): exit 2, never a pass."""
+    if args.json:
+        _emit_json({"check": posture_check.CHECK_ID, "error": message})
+    print(f"{posture_check.CHECK_ID}: {message}", file=sys.stderr)
+    return 2
+
+
+def _cmd_posture(args: argparse.Namespace) -> int:
+    """Judge each project against the posture register (``check.posture``).
+
+    Exit 0: every row of every project is PASS, EXCEPTED or N/A, or the check is
+    switched off (it says so). Exit 1: any row is FAIL or UNKNOWN (UNKNOWN is never a
+    pass). Exit 2: nothing could be judged: the register cannot be read, the named
+    project is unknown, or the fleet resolved to no projects (the same rule as
+    ``audit`` and ``hardening``, #204).
+    """
+    fleet = _discover(args)
+    for unknown in sorted(posture_check.disabled_from_env() - DISABLEABLE_CHECKS):
+        print(
+            f"warning: {posture_check.DISABLE_ENV} names {unknown}, which no check reads — it switches nothing",
+            file=sys.stderr,
+        )
+    off = posture_check.disabled_checks(fleet.config.disabled_checks)
+    if posture_check.CHECK_ID in off:
+        if args.json:
+            _emit_json({"check": posture_check.CHECK_ID, "disabled": True})
+        else:
+            print(
+                f"{posture_check.CHECK_ID}: switched off"
+                f" (disabled_checks in fleet.yaml or {posture_check.DISABLE_ENV})"
+            )
+        return 0
+    selected = list(fleet.descriptors)
+    if args.project:
+        descriptor = fleet.get(args.project)
+        if descriptor is None:
+            return _posture_error(args, f"unknown project: {args.project}")
+        selected = [descriptor]
+    try:
+        path = posture_check.resolve_register(
+            Path(args.posture).expanduser() if args.posture else None, fleet.descriptors
+        )
+        register = posture_check.load_register(path)
+    except posture_check.RegisterError as exc:
+        return _posture_error(args, str(exc))
+    reports = posture_check.posture(selected, register)
+    rc = 1 if any(report.needs_attention for report in reports) else 0
+    if args.json:
+        _emit_json(posture_check.to_json(reports, register))
+    else:
+        print(posture_check.render_text(reports, register, show_all=args.all))
     return _unresolved_rc(fleet, rc)
 
 
@@ -1761,6 +1818,21 @@ def _top_level_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _add_posture_arguments(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Add the arguments of ``hardening`` and ``posture``."""
+    sub.choices["hardening"].add_argument("project", nargs="?", help="limit to one project")
+    sp = sub.choices["posture"]
+    sp.add_argument("project", nargs="?", help="limit to one project")
+    sp.add_argument(
+        "--posture",
+        metavar="FILE",
+        help="read the register from FILE instead of the fleet's project-init checkout",
+    )
+    sp.add_argument(
+        "--all", action="store_true", help="list every row, not only those that are not PASS or N/A"
+    )
+
+
 def _build_parser() -> argparse.ArgumentParser:
     """Build the CLI parser with all subcommands."""
     parser = _top_level_parser()
@@ -1795,6 +1867,12 @@ def _build_parser() -> argparse.ArgumentParser:
             "hardening",
             "setup-readiness checklist with concrete next actions",
             _cmd_hardening,
+            True,
+        ),
+        (
+            "posture",
+            "judge each project against the posture register (PASS/FAIL/UNKNOWN/EXCEPTED per row)",
+            _cmd_posture,
             True,
         ),
         ("ci", "latest CI conclusion + open-PR count per project (via gh)", _cmd_ci, True),
@@ -1886,7 +1964,7 @@ def _build_parser() -> argparse.ArgumentParser:
     sub.choices["drift"].add_argument("project", nargs="?", help="limit to one project")
     sub.choices["doctor"].add_argument("project", nargs="?", help="limit to one project")
     sub.choices["audit"].add_argument("project", nargs="?", help="limit to one project")
-    sub.choices["hardening"].add_argument("project", nargs="?", help="limit to one project")
+    _add_posture_arguments(sub)
     sub.choices["audit"].add_argument(
         "--markdown", action="store_true", help="render the report as Markdown"
     )

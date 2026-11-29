@@ -22,6 +22,9 @@ skips teaching.
 - [Heal the fleet on a schedule](scheduled-heal.md) — open PRs that fix red
   lint/test gates, unattended, with a hard cap on how much one pass may spend.
   Linux/systemd, or cron (untested on macOS).
+- [Judge the fleet against the posture register](posture-audit.md) — per project,
+  per row: PASS, FAIL, UNKNOWN or EXCEPTED, read from the scaffolder's register,
+  with an off switch (`check.posture`).
 - [Operate the orchestrator's own state](operations.md) — what grows, what is
   safe to delete, what to back up, and why upgrading needs no migration step.
 - [Run the dashboard as a service](serve-dashboard.md) — the live fleet view
