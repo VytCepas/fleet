@@ -57,6 +57,19 @@ def test_the_tree_as_committed_passes_strict(repo: Path) -> None:
     assert "fresh-check: 3 ok" in r.stdout + r.stderr
 
 
+def test_mutmut_generated_functions_leave_the_map_current(repo: Path) -> None:
+    # mutmut 3 runs the suite inside a copy whose modules carry `x_<name>__mutmut_<n>`
+    # functions; the map must read that copy as the committed tree (fleet main red 11-24..11-29).
+    mod = next((repo / "src/projects_orchestrator").glob("*.py"))
+    mod.write_text(
+        mod.read_text(encoding="utf-8") + '\n\ndef x_probe__mutmut_1():\n    """A mutant."""\n',
+        encoding="utf-8",
+    )
+    r = _gate(repo)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "fresh-check: 3 ok" in r.stdout + r.stderr
+
+
 def test_a_doc_without_front_matter_is_red_then_green(repo: Path) -> None:
     doc = repo / "docs/how-to/bare.md"
     doc.write_text("# Bare\n", encoding="utf-8")

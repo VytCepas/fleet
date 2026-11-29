@@ -67,6 +67,8 @@ def summarize_file(path: Path, root: Path) -> str:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             if node.name.startswith("_"):
                 continue  # public surface only
+            if "__mutmut_" in node.name:
+                continue  # mutmut 3's generated mutants in its `mutants/` copy, never committed code
             kind = "class" if isinstance(node, ast.ClassDef) else "def"
             summary = first_line(ast.get_docstring(node))
             suffix = f" — {summary}" if summary else ""
