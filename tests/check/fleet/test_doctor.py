@@ -88,7 +88,7 @@ def test_diagnose_hooks_warns_on_a_stale_hook(fleet_dir: Path) -> None:
     installed.mkdir(parents=True)
     (installed / "pre-commit").write_text("#!/bin/sh\n# unfixed\n", encoding="utf-8")
     finding = _finding(_report(fleet_dir), "hooks")
-    assert (finding.status, finding.detail) == ("warn", "git hooks stale — run install_hooks.sh")
+    assert (finding.status, finding.detail) == ("warn", "git hooks stale — run install-hooks.sh")
 
 
 def test_diagnose_tooling_ok_with_declared_command(fleet_dir: Path) -> None:

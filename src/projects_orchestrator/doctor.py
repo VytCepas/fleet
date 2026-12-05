@@ -168,7 +168,7 @@ def _check_hooks(descriptor: ProjectDescriptor) -> Finding:
         return Finding("hooks", OK, "installed")
     if health == "-":
         return Finding("hooks", OK, "no hooks shipped")
-    return Finding("hooks", WARN, f"git hooks {health} — run install_hooks.sh")
+    return Finding("hooks", WARN, f"git hooks {health} — run install-hooks.sh")
 
 
 def _check_tooling(descriptor: ProjectDescriptor) -> Finding:

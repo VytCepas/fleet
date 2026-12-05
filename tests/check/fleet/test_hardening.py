@@ -37,7 +37,7 @@ def test_missing_hooks_action_targets_agents_layout(fleet_dir: Path) -> None:
     _with_uninstalled_hook(project)
     report = checklist([_descriptor(project)], {})
     action = next(item.action for item in report[0].items if item.category == "hooks")
-    assert action.endswith(".agents/scripts/install_hooks.sh")
+    assert action.endswith(".agents/scripts/install-hooks.sh")
 
 
 def test_missing_hooks_action_targets_legacy_layout(fleet_dir: Path) -> None:
@@ -45,7 +45,20 @@ def test_missing_hooks_action_targets_legacy_layout(fleet_dir: Path) -> None:
     _with_uninstalled_hook(project)
     report = checklist([_descriptor(project)], {})
     action = next(item.action for item in report[0].items if item.category == "hooks")
-    assert action.endswith(".claude/scripts/install_hooks.sh")
+    assert action.endswith(".claude/scripts/install-hooks.sh")
+
+
+def test_missing_hooks_action_keeps_a_pre_rename_scaffolds_name(fleet_dir: Path) -> None:
+    # A scaffold from before the naming rename ships only install_hooks.sh; naming
+    # install-hooks.sh there would be an action line that 404s.
+    project = make_project(fleet_dir, "alpha", layout=".agents")
+    _with_uninstalled_hook(project)
+    scripts = project / ".agents" / "scripts"
+    scripts.mkdir(parents=True, exist_ok=True)
+    (scripts / "install_hooks.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+    report = checklist([_descriptor(project)], {})
+    action = next(item.action for item in report[0].items if item.category == "hooks")
+    assert action.endswith(".agents/scripts/install_hooks.sh")
 
 
 def test_checklist_flags_a_stale_hook(fleet_dir: Path) -> None:

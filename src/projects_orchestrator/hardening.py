@@ -52,7 +52,11 @@ def _hook_item(descriptor: ProjectDescriptor) -> HardeningItem | None:
     # prefix, for the same reason as :func:`_memory_items` below. An action line
     # naming a path that does not exist is worse than no action line: the only
     # item whose whole job is to tell the operator what to run, and it was a 404.
-    script = descriptor.path / descriptor.config_root / "scripts" / "install_hooks.sh"
+    # install-hooks.sh is the standard name; a scaffold from before the rename has only install_hooks.sh.
+    scripts = descriptor.path / descriptor.config_root / "scripts"
+    script = scripts / "install-hooks.sh"
+    if not script.exists() and (scripts / "install_hooks.sh").exists():
+        script = scripts / "install_hooks.sh"
     return HardeningItem(
         category="hooks",
         status=WARN,
