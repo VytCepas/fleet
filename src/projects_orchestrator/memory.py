@@ -26,7 +26,8 @@ from projects_orchestrator.descriptor import TIER_GRAPH, TIER_RAG, ProjectDescri
 
 _log = logging.getLogger(__name__)
 
-_INDEX_FILES = {"MEMORY.md", "SCHEMA.md", "README.md"}
+# schema.md is SCHEMA.md under the naming standard (yard renames it); both are index files, not notes.
+_INDEX_FILES = {"MEMORY.md", "SCHEMA.md", "schema.md", "README.md"}
 
 _MAX_FILE_BYTES = 262_144
 

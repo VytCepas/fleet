@@ -43,6 +43,14 @@ def test_load_project_memory_excludes_index_files(fleet_dir: Path) -> None:
     assert [f.path.name for f in _memory(fleet_dir).files] == ["project_context.md"]
 
 
+def test_load_project_memory_excludes_a_renamed_schema_index(fleet_dir: Path) -> None:
+    # The naming standard renames SCHEMA.md to schema.md; either spelling is an index, not a note.
+    project = make_project(fleet_dir, "alpha")
+    memory_dir = add_memory(project, "project_context.md").parent
+    (memory_dir / "schema.md").write_text("# schema\n", encoding="utf-8")
+    assert [f.path.name for f in _memory(fleet_dir).files] == ["project_context.md"]
+
+
 def test_load_project_memory_reports_index_present(fleet_dir: Path) -> None:
     project = make_project(fleet_dir, "alpha")
     add_memory(project, "project_context.md")
