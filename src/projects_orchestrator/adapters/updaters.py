@@ -113,7 +113,15 @@ def updater_state(descriptor: ProjectDescriptor) -> tuple[str, list[Updater]]:
 
 
 def repo_age_days(descriptor: ProjectDescriptor) -> int | None:
-    """Whole days since the repo's first commit; ``None`` when git cannot say."""
+    """Whole days since the repo's first commit; ``None`` when git cannot say.
+
+    A shallow clone reports its boundary commit as a root, so the age would read young: unknown, not young.
+    """
+    shallow = run_command(
+        "git rev-parse --is-shallow-repository", cwd=descriptor.path, timeout=_GH_TIMEOUT
+    )
+    if not shallow.ok or shallow.stdout.strip() != "false":
+        return None
     result = run_command(
         "git log --max-parents=0 --format=%ct HEAD", cwd=descriptor.path, timeout=_GH_TIMEOUT
     )

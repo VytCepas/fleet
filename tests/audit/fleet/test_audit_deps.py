@@ -19,12 +19,19 @@ from projects_orchestrator.runner import RunResult
 
 
 def _gh(
-    monkeypatch, *, bots: set[str] = frozenset(), down: bool = False, age_days: int = 400
+    monkeypatch,
+    *,
+    bots: set[str] = frozenset(),
+    down: bool = False,
+    age_days: int = 400,
+    shallow: bool = False,
 ) -> list[str]:
     """Stub ``gh``: a PR from each bot in ``bots`` exists; ``down`` makes every call fail."""
     seen: list[str] = []
 
     def fake(command: str, **_: object) -> RunResult:
+        if command.startswith("git rev-parse"):
+            return RunResult(command=command, returncode=0, stdout="true" if shallow else "false")
         if command.startswith("git log"):
             return RunResult(
                 command=command, returncode=0, stdout=str(int(time.time()) - age_days * 86400)
@@ -102,4 +109,20 @@ def test_silent_bot_gets_a_grace_period_only_on_a_young_repo(
     finding = _deps(fleet_dir)
     assert finding.severity == severity
     if severity == "warn":
-        assert "3 days old" in finding.message
+        assert "under 14 days old" in finding.message
+
+
+def test_shallow_clone_age_is_unknown_so_no_grace(fleet_dir, project, monkeypatch) -> None:
+    (project / "renovate.json").write_text("{}", encoding="utf-8")
+    _gh(
+        monkeypatch, age_days=3, shallow=True
+    )  # a shallow root looks young; it must not buy a grace
+    assert _deps(fleet_dir).severity == "fail"
+
+
+def test_grace_message_is_stable_across_days(fleet_dir, project, monkeypatch) -> None:
+    (project / "renovate.json").write_text("{}", encoding="utf-8")
+    _gh(monkeypatch, age_days=3)
+    first = _deps(fleet_dir).message
+    _gh(monkeypatch, age_days=4)
+    assert _deps(fleet_dir).message == first  # the digest keys findings by message

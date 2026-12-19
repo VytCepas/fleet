@@ -68,7 +68,7 @@ meaningful (`checks` exits non-zero on a failed gate, `drift` on divergence,
 |---|---|---|
 | `doctor [project]` | Diagnose conformance to descriptor contract v1; warns on a contract version newer than the orchestrator understands. | `doctor.py` |
 | `drift [project]` | Hash every file in the recorded `scaffold.manifest` and compare against the tree; also report whether shipped git hooks are installed in `.git/hooks/`. | `drift.py` |
-| `audit [project] --markdown --digest` | One governance report composing doctor's conformance, scaffold drift, a memory-schema lint, and check freshness. `--digest` renders a delta vs the last run. | `audit.py`, `digest.py` |
+| `audit [project] --markdown --digest` | One governance report composing doctor's conformance, scaffold drift, a memory-schema lint, a dependency-updater check, and check freshness. `--digest` renders a delta vs the last run. | `audit.py`, `digest.py` |
 | `upgrade-plan --apply` | Compare each child's scaffold version against the newest upstream project-init release; `--apply` dispatches the child's `project-init-upgrade.yml` workflow. | `upgrade.py`, `adapters/project_init.py` |
 | `notify [project] --webhook` | Threshold alerts — CI red, drift, uninstalled hooks, cloud down — printed or pushed to a webhook. | `notify.py` |
 | `history <project>` | Per-task check-history trend as a sparkline, plus pass/fail transitions. | `history.py` |

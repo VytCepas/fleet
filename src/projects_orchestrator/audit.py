@@ -1,10 +1,11 @@
 """Compose every passive governance probe into one fleet audit.
 
 ``audit`` answers "does anything in this project need attention?" in one
-report and one exit code. It adds no new probe beyond a memory-schema lint:
-it composes :func:`doctor.diagnose` (contract conformance), scaffold-drift
-*divergence* (``doctor`` only checks that a manifest exists), and check
-freshness — plus a memory pass that ports ``lint_memory.sh``'s intent into the
+report and one exit code. It adds no new probe beyond a memory-schema lint and
+the ``deps`` updater check: it composes :func:`doctor.diagnose` (contract
+conformance), scaffold-drift *divergence* (``doctor`` only checks that a
+manifest exists), and check freshness — plus a memory pass that ports
+``lint_memory.sh``'s intent into the
 never-raise engine.
 
 ``doctor`` stays the focused contract-conformance command; ``audit`` is the
@@ -335,7 +336,8 @@ def _deps_finding(descriptor: ProjectDescriptor) -> AuditFinding:
     """Hold the project to a dependency updater that is configured AND acting (category ``deps``; never raises).
 
     Severity is ``fail`` for no config or a config whose bot never acted (its GitHub App is not installed), ``ok`` when a
-    configured bot has opened a PR or issue, and ``warn`` when GitHub cannot be asked: unchecked is not a pass.
+    configured bot has opened a PR or issue, and ``warn`` when GitHub cannot be asked (unchecked is not a pass) or when
+    a silent bot's repo is younger than the grace period.
     """
     name = descriptor.name
     state, configured = updater_state(descriptor)
@@ -346,7 +348,10 @@ def _deps_finding(descriptor: ProjectDescriptor) -> AuditFinding:
         age = repo_age_days(descriptor)
         if age is not None and age < GRACE_DAYS:
             return AuditFinding(
-                name, "deps", WARN, f"no updater activity yet; the repo is {age} days old"
+                name,
+                "deps",
+                WARN,
+                f"no updater activity yet; the repo is under {GRACE_DAYS} days old",
             )
         return AuditFinding(
             name,

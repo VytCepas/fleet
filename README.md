@@ -79,7 +79,7 @@ logged. `upgrade-plan` names the reason for every `unknown` row itself. An
 unexpected internal error exits 70 with one line, and `--verbose` adds the
 traceback. `audit` is
 the one-shot governance report: it composes `doctor`'s conformance findings
-with scaffold-drift divergence, a memory-schema lint, and check freshness
+with scaffold-drift divergence, a memory-schema lint, a dependency-updater check (configured and acting), and check freshness
 (`--markdown` renders a digest for a scheduled run). The status table tracks per project:
 health · branch · sync · scaffold version · scaffold freshness (vs the
 newest in the fleet) · descriptor-contract version · drift · git-hook
