@@ -23,6 +23,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from projects_orchestrator.adapters.updaters import ACTIVE, SILENT, updater_state
 from projects_orchestrator.checks import CheckResult
 from projects_orchestrator.descriptor import ProjectDescriptor
 from projects_orchestrator.doctor import FAIL, OK, WARN, diagnose
@@ -41,7 +42,7 @@ class AuditFinding:
     Attributes:
         project: Project name.
         category: Probe name (``config``/``contract``/…/``drift``/``memory``/
-            ``kit``/``verbs``/``freshness``).
+            ``kit``/``verbs``/``deps``/``freshness``).
         severity: ``ok`` | ``warn`` | ``fail``.
         message: Short human-readable detail.
     """
@@ -324,6 +325,36 @@ def _verbs_finding(descriptor: ProjectDescriptor) -> AuditFinding:
     )
 
 
+def _deps_finding(descriptor: ProjectDescriptor) -> AuditFinding:
+    """Hold the project to a dependency updater that is configured AND acting (category ``deps``; never raises).
+
+    Severity is ``fail`` for no config or a config whose bot never acted (its GitHub App is not installed), ``ok`` when a
+    configured bot has opened a PR or issue, and ``warn`` when GitHub cannot be asked: unchecked is not a pass.
+    """
+    name = descriptor.name
+    state, configured = updater_state(descriptor)
+    names = ", ".join(u.name for u in configured)
+    if state == ACTIVE:
+        return AuditFinding(name, "deps", OK, f"{names} is configured and has acted on the repo")
+    if state == SILENT:
+        return AuditFinding(
+            name,
+            "deps",
+            FAIL,
+            f"{names} is configured but has never acted: its GitHub App is not installed there",
+        )
+    if configured:
+        return AuditFinding(
+            name,
+            "deps",
+            WARN,
+            f"{names} is configured; GitHub could not be asked: unchecked, not a pass",
+        )
+    return AuditFinding(
+        name, "deps", FAIL, "no dependency updater configured (renovate or dependabot)"
+    )
+
+
 def audit_project(
     descriptor: ProjectDescriptor, cached: dict[str, CheckResult] | None = None
 ) -> AuditReport:
@@ -343,6 +374,7 @@ def audit_project(
     findings.extend(_memory_findings(descriptor))
     findings.append(_kit_finding(descriptor))
     findings.append(_verbs_finding(descriptor))
+    findings.append(_deps_finding(descriptor))
     findings.append(_freshness_finding(descriptor.name, cached))
     return AuditReport(project=descriptor.name, findings=tuple(findings))
 

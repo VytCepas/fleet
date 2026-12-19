@@ -108,6 +108,14 @@ CI state from a declared status URL — for projects whose CI is not a forge's.
 - `def probe_status_url` — Probe a project's declared CI status endpoint; never raises.
 - `def status_check_results` — Adapt a probed CI state into cacheable check results.
 
+### `projects_orchestrator/adapters/updaters.py`
+
+Dependency-updater adapter: is a bot configured AND actually acting on the repo.
+
+- `class Updater` — One dependency updater: how its config is spelled and who it acts as.
+- `def configured_updaters` — Return the updaters whose config file exists under ``root``.
+- `def updater_state` — Classify a project's updater: ``(state, configured updaters)``; never raises.
+
 ### `projects_orchestrator/ask.py`
 
 Optional LLM ``/ask`` mode — English in, an existing intent out.
