@@ -23,7 +23,13 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from projects_orchestrator.adapters.updaters import ACTIVE, SILENT, updater_state
+from projects_orchestrator.adapters.updaters import (
+    ACTIVE,
+    GRACE_DAYS,
+    SILENT,
+    repo_age_days,
+    updater_state,
+)
 from projects_orchestrator.checks import CheckResult
 from projects_orchestrator.descriptor import ProjectDescriptor
 from projects_orchestrator.doctor import FAIL, OK, WARN, diagnose
@@ -337,6 +343,11 @@ def _deps_finding(descriptor: ProjectDescriptor) -> AuditFinding:
     if state == ACTIVE:
         return AuditFinding(name, "deps", OK, f"{names} is configured and has acted on the repo")
     if state == SILENT:
+        age = repo_age_days(descriptor)
+        if age is not None and age < GRACE_DAYS:
+            return AuditFinding(
+                name, "deps", WARN, f"no updater activity yet; the repo is {age} days old"
+            )
         return AuditFinding(
             name,
             "deps",

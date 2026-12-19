@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -17,11 +18,17 @@ from projects_orchestrator.descriptor import load_descriptor
 from projects_orchestrator.runner import RunResult
 
 
-def _gh(monkeypatch, *, bots: set[str] = frozenset(), down: bool = False) -> list[str]:
+def _gh(
+    monkeypatch, *, bots: set[str] = frozenset(), down: bool = False, age_days: int = 400
+) -> list[str]:
     """Stub ``gh``: a PR from each bot in ``bots`` exists; ``down`` makes every call fail."""
     seen: list[str] = []
 
     def fake(command: str, **_: object) -> RunResult:
+        if command.startswith("git log"):
+            return RunResult(
+                command=command, returncode=0, stdout=str(int(time.time()) - age_days * 86400)
+            )
         seen.append(command)
         if down:
             return RunResult(command=command, returncode=1, stderr="no network")
@@ -84,3 +91,15 @@ def test_github_down_is_unchecked_not_a_pass(fleet_dir, project, monkeypatch) ->
     (project / "renovate.json").write_text("{}", encoding="utf-8")
     _gh(monkeypatch, down=True)
     assert _deps(fleet_dir).severity == "warn"
+
+
+@pytest.mark.parametrize(("age", "severity"), [(3, "warn"), (400, "fail")])
+def test_silent_bot_gets_a_grace_period_only_on_a_young_repo(
+    fleet_dir, project, monkeypatch, age, severity
+) -> None:
+    (project / "renovate.json").write_text("{}", encoding="utf-8")
+    _gh(monkeypatch, age_days=age)
+    finding = _deps(fleet_dir)
+    assert finding.severity == severity
+    if severity == "warn":
+        assert "3 days old" in finding.message

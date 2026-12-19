@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -61,6 +62,9 @@ UPDATERS: tuple[Updater, ...] = (
     Updater("dependabot", (".github/dependabot.yml", ".github/dependabot.yaml"), "app/dependabot"),
 )
 
+# A newborn repo's bot has had no chance to act yet: silent inside this many days is a warn, not a fail.
+GRACE_DAYS = 14
+
 # A PR or an issue from the bot both prove the App is installed.
 _NOUNS = ("pr", "issue")
 
@@ -106,3 +110,16 @@ def updater_state(descriptor: ProjectDescriptor) -> tuple[str, list[Updater]]:
     if any(a is None for a in answers):
         return UNKNOWN, configured
     return SILENT, configured
+
+
+def repo_age_days(descriptor: ProjectDescriptor) -> int | None:
+    """Whole days since the repo's first commit; ``None`` when git cannot say."""
+    result = run_command(
+        "git log --max-parents=0 --format=%ct HEAD", cwd=descriptor.path, timeout=_GH_TIMEOUT
+    )
+    try:
+        first = min(int(ln) for ln in result.stdout.split()) if result.ok else None
+    except ValueError as exc:
+        _log.debug("unparseable git log for %s: %r", descriptor.name, exc)
+        first = None
+    return None if first is None else max(0, int((time.time() - first) // 86400))
