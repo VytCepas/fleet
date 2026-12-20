@@ -2,7 +2,7 @@
 
 ``audit`` answers "does anything in this project need attention?" in one
 report and one exit code. It adds no new probe beyond a memory-schema lint and
-the ``deps`` updater check: it composes :func:`doctor.diagnose` (contract
+the ``deps`` updater checks (acting, and a release-age cooldown): it composes :func:`doctor.diagnose` (contract
 conformance), scaffold-drift *divergence* (``doctor`` only checks that a
 manifest exists), and check freshness — plus a memory pass that ports
 ``lint_memory.sh``'s intent into the
@@ -26,8 +26,11 @@ from pathlib import Path
 
 from projects_orchestrator.adapters.updaters import (
     ACTIVE,
+    COOLDOWN_DAYS,
     GRACE_DAYS,
     SILENT,
+    configured_updaters,
+    cooldown_gaps,
     repo_age_days,
     updater_state,
 )
@@ -371,6 +374,23 @@ def _deps_finding(descriptor: ProjectDescriptor) -> AuditFinding:
     )
 
 
+def _cooldown_finding(descriptor: ProjectDescriptor) -> AuditFinding | None:
+    """Hold a configured updater to a release-age cooldown (category ``deps``); ``None`` with no updater (never raises).
+
+    A repo with no updater already carries the ``fail`` from :func:`_deps_finding`, so it gets no second finding.
+    Severity is ``warn`` for a missing or too-short cooldown, ``ok`` when every configured updater waits long enough.
+    """
+    configured = configured_updaters(descriptor.path)
+    if not configured:
+        return None
+    gaps = cooldown_gaps(descriptor.path, configured)
+    if gaps:
+        return AuditFinding(descriptor.name, "deps", WARN, "; ".join(gaps))
+    return AuditFinding(
+        descriptor.name, "deps", OK, f"updater waits at least {COOLDOWN_DAYS} days after a release"
+    )
+
+
 def audit_project(
     descriptor: ProjectDescriptor, cached: dict[str, CheckResult] | None = None
 ) -> AuditReport:
@@ -391,6 +411,9 @@ def audit_project(
     findings.append(_kit_finding(descriptor))
     findings.append(_verbs_finding(descriptor))
     findings.append(_deps_finding(descriptor))
+    cooldown = _cooldown_finding(descriptor)
+    if cooldown is not None:
+        findings.append(cooldown)
     findings.append(_freshness_finding(descriptor.name, cached))
     return AuditReport(project=descriptor.name, findings=tuple(findings))
 
