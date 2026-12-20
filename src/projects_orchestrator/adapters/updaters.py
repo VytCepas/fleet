@@ -183,8 +183,10 @@ def _dependabot_cooldown(text: str) -> float | None:
     for entry in updates:
         cooldown = entry.get("cooldown") if isinstance(entry, dict) else None
         value = cooldown.get("default-days") if isinstance(cooldown, dict) else None
-        explicit = isinstance(value, int | float) and not isinstance(value, bool)
-        days.append(float(value) if explicit else float(DEPENDABOT_DEFAULT_COOLDOWN_DAYS))
+        if isinstance(value, int | float) and not isinstance(value, bool):
+            days.append(float(value))
+        else:
+            days.append(float(DEPENDABOT_DEFAULT_COOLDOWN_DAYS))
     return min(days)
 
 
