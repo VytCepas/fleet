@@ -72,6 +72,9 @@ GRACE_DAYS = 14
 # hold new releases back at least this many days.
 COOLDOWN_DAYS = 3
 
+# Dependabot's own cooldown when a config sets none (GitHub docs, dependabot-options-reference.md, `cooldown`).
+DEPENDABOT_DEFAULT_COOLDOWN_DAYS = 3
+
 # A PR or an issue from the bot both prove the App is installed.
 _NOUNS = ("pr", "issue")
 
@@ -164,7 +167,10 @@ def _renovate_cooldown(text: str) -> float | None:
 
 
 def _dependabot_cooldown(text: str) -> float | None:
-    """Days of the shortest ``cooldown.default-days`` across the ``updates`` entries; ``None`` if any has none."""
+    """Effective days of the shortest cooldown across the ``updates`` entries; ``None`` if the config lists none.
+
+    An entry's explicit ``cooldown.default-days`` wins; without one Dependabot itself waits its vendor default.
+    """
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError as exc:
@@ -177,9 +183,8 @@ def _dependabot_cooldown(text: str) -> float | None:
     for entry in updates:
         cooldown = entry.get("cooldown") if isinstance(entry, dict) else None
         value = cooldown.get("default-days") if isinstance(cooldown, dict) else None
-        if isinstance(value, bool) or not isinstance(value, int | float):
-            return None
-        days.append(float(value))
+        explicit = isinstance(value, int | float) and not isinstance(value, bool)
+        days.append(float(value) if explicit else float(DEPENDABOT_DEFAULT_COOLDOWN_DAYS))
     return min(days)
 
 

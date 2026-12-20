@@ -166,17 +166,28 @@ def test_dependabot_cooldown_too_short_warns(fleet_dir, project, monkeypatch) ->
     assert "under 3 days" in finding.message
 
 
-def test_dependabot_cooldown_absent_warns(fleet_dir, project, monkeypatch) -> None:
-    _dependabot(project, "")
+@pytest.mark.parametrize("cooldown", ["", "    cooldown:\n      semver-major-days: 10\n"])
+def test_dependabot_unset_cooldown_is_the_vendor_default_and_clean(
+    fleet_dir, project, monkeypatch, cooldown
+) -> None:
+    _dependabot(project, cooldown)  # Dependabot itself waits 3 days when none is set
     _gh(monkeypatch, bots={"app/dependabot"})
     (finding,) = _cooldown(fleet_dir)
-    assert finding.severity == "warn"
-    assert "sets no cooldown: default-days" in finding.message
+    assert finding.severity == "ok"
 
 
-def test_dependabot_one_entry_without_cooldown_warns(fleet_dir, project, monkeypatch) -> None:
+def test_dependabot_explicit_one_day_warns(fleet_dir, project, monkeypatch) -> None:
+    _dependabot(project, "    cooldown:\n      default-days: 1\n")
+    _gh(monkeypatch, bots={"app/dependabot"})
+    assert [f.severity for f in _cooldown(fleet_dir)] == ["warn"]
+
+
+def test_dependabot_one_entry_too_short_warns(fleet_dir, project, monkeypatch) -> None:
     _dependabot(project, "    cooldown:\n      default-days: 7\n")
-    extra = "  - package-ecosystem: github-actions\n    directory: /\n"
+    extra = (
+        "  - package-ecosystem: github-actions\n    directory: /\n"
+        "    cooldown:\n      default-days: 1\n"
+    )
     path = project / ".github/dependabot.yml"
     path.write_text(path.read_text(encoding="utf-8") + extra, encoding="utf-8")
     _gh(monkeypatch, bots={"app/dependabot"})
@@ -192,6 +203,8 @@ def test_dependabot_one_entry_without_cooldown_warns(fleet_dir, project, monkeyp
         ('{"minimumReleaseAge": "1 day"}', "warn"),
         ('{"minimumReleaseAge": "12 hours"}', "warn"),
         ('{"extends": ["config:recommended"]}', "warn"),
+        ('{"packageRules": [{"minimumReleaseAge": null}]}', "warn"),
+        ("{ minimumReleaseAge: null }", "warn"),
     ],
 )
 def test_renovate_cooldown(fleet_dir, project, monkeypatch, body, severity) -> None:
