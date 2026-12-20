@@ -116,6 +116,7 @@ Dependency-updater adapter: is a bot configured AND actually acting on the repo.
 - `def configured_updaters` — Return the updaters whose config file exists under ``root``.
 - `def updater_state` — Classify a project's updater: ``(state, configured updaters)``; never raises.
 - `def repo_age_days` — Whole days since the repo's first commit; ``None`` when git cannot say.
+- `def cooldown_gaps` — One sentence per configured updater whose config holds releases back less than ``minimum`` days (never raises).
 
 ### `projects_orchestrator/ask.py`
 

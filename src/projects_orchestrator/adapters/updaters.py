@@ -15,9 +15,12 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
+
+import yaml
 
 from projects_orchestrator.descriptor import ProjectDescriptor
 from projects_orchestrator.runner import run_command
@@ -64,6 +67,13 @@ UPDATERS: tuple[Updater, ...] = (
 
 # A newborn repo's bot has had no chance to act yet: silent inside this many days is a warn, not a fail.
 GRACE_DAYS = 14
+
+# An updater that merges a release the minute it is published takes a compromised release: its config must
+# hold new releases back at least this many days.
+COOLDOWN_DAYS = 3
+
+# Dependabot's own cooldown when a config sets none (GitHub docs, dependabot-options-reference.md, `cooldown`).
+DEPENDABOT_DEFAULT_COOLDOWN_DAYS = 3
 
 # A PR or an issue from the bot both prove the App is installed.
 _NOUNS = ("pr", "issue")
@@ -131,3 +141,76 @@ def repo_age_days(descriptor: ProjectDescriptor) -> int | None:
         _log.debug("unparseable git log for %s: %r", descriptor.name, exc)
         first = None
     return None if first is None else max(0, int((time.time() - first) // 86400))
+
+
+_DURATION_RE = re.compile(
+    r"""["']?minimumReleaseAge["']?\s*:\s*["']?\s*(\d+(?:\.\d+)?)\s*([A-Za-z]*)"""
+)
+_UNIT_DAYS = (("min", 1 / 1440), ("h", 1 / 24), ("d", 1.0), ("w", 7.0), ("mo", 30.0), ("y", 365.0))
+
+
+def _first_file(root: Path, updater: Updater) -> str | None:
+    """The first of the updater's config paths that exists under ``root``."""
+    return next((rel for rel in updater.configs if (root / rel).is_file()), None)
+
+
+def _renovate_cooldown(text: str) -> float | None:
+    """Days of the shortest ``minimumReleaseAge`` in a Renovate config (JSON/JSON5 text); ``None`` when unset.
+
+    Renovate spells it as a duration string (``"3 days"``, ``"72 hours"``); a bare number is read as days.
+    """
+    found: list[float] = []
+    for number, unit in _DURATION_RE.findall(text):
+        per = next((d for prefix, d in _UNIT_DAYS if unit.lower().startswith(prefix)), 1.0)
+        found.append(float(number) * per)
+    return min(found) if found else None
+
+
+def _dependabot_cooldown(text: str) -> float | None:
+    """Effective days of the shortest cooldown across the ``updates`` entries; ``None`` if the config lists none.
+
+    An entry's explicit ``cooldown.default-days`` wins; without one Dependabot itself waits its vendor default.
+    """
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        _log.debug("unparseable dependabot config: %r", exc)
+        return None
+    updates = data.get("updates") if isinstance(data, dict) else None
+    if not isinstance(updates, list) or not updates:
+        return None
+    days: list[float] = []
+    for entry in updates:
+        cooldown = entry.get("cooldown") if isinstance(entry, dict) else None
+        value = cooldown.get("default-days") if isinstance(cooldown, dict) else None
+        if isinstance(value, int | float) and not isinstance(value, bool):
+            days.append(float(value))
+        else:
+            days.append(float(DEPENDABOT_DEFAULT_COOLDOWN_DAYS))
+    return min(days)
+
+
+def cooldown_gaps(root: Path, configured: list[Updater], minimum: int = COOLDOWN_DAYS) -> list[str]:
+    """One sentence per configured updater whose config holds releases back less than ``minimum`` days (never raises).
+
+    Each sentence names the file and the key to add, so it is the finding's detail as it stands.
+    """
+    gaps: list[str] = []
+    for updater in configured:
+        rel = _first_file(root, updater)
+        if rel is None:
+            continue
+        try:
+            text = (root / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            _log.debug("unreadable %s: %r", rel, exc)
+            text = ""
+        if updater.name == "dependabot":
+            days, key = _dependabot_cooldown(text), "cooldown: default-days"
+        else:
+            days, key = _renovate_cooldown(text), "minimumReleaseAge"
+        if days is None:
+            gaps.append(f"{rel} sets no {key}; add {key} of at least {minimum} days")
+        elif days < minimum:
+            gaps.append(f"{rel} sets {key} under {minimum} days; raise it to at least {minimum}")
+    return gaps
