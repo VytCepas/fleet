@@ -404,7 +404,11 @@ def test_commit_all_on_a_non_repo_fails_rather_than_raising(fleet_dir: Path) -> 
         # one shape that could be read as a flag downstream.
         ("https://-evil.example/acme/alpha.git", ""),
         ("https://.example.com/acme/alpha.git", ""),
-        ("https://example.com./acme/alpha.git", ""),
+        # A rooted (absolute) DNS name is the same host without its dot (#300).
+        ("https://example.com./acme/alpha.git", "example.com/acme/alpha"),
+        ("https://ghes.example.com.:8443/acme/alpha.git", "ghes.example.com:8443/acme/alpha"),
+        ("git@github.com.:acme/alpha.git", "github.com/acme/alpha"),
+        ("https://example.com../acme/alpha.git", ""),
         # Not remotes gh can be pointed at.
         ("/srv/mirrors/alpha.git", ""),
         ("mirrors/acme/alpha.git", ""),
@@ -423,6 +427,41 @@ def test_origin_repo_reads_owner_and_name_from_the_origin_url(
         "projects_orchestrator.landing._run_argv",
         lambda args, cwd, timeout=30.0: _Ok(url),  # noqa: ARG005
     )
+    assert origin_repo(project) == expected
+
+
+@pytest.mark.parametrize(
+    ("url", "resolved", "expected"),
+    [
+        # gh resolves an SSH alias only when it picks the repo itself; `--repo work/...` dials
+        # a host called `work` (probed, #300), so the alias is resolved here.
+        ("git@work:acme/alpha.git", "github.com", "github.com/acme/alpha"),
+        ("ssh://git@work:2222/acme/alpha.git", "github.com", "github.com/acme/alpha"),
+        ("work:acme/alpha.git", "ssh.github.com", "github.com/acme/alpha"),
+        # An https remote is not dialled by ssh, so ssh's config says nothing about it.
+        ("https://work/acme/alpha.git", "github.com", "work/acme/alpha"),
+        # No answer, or one that is not a host: the written name stands.
+        ("git@work:acme/alpha.git", None, "work/acme/alpha"),
+        ("git@work:acme/alpha.git", "-evil", "work/acme/alpha"),
+    ],
+)
+def test_origin_repo_resolves_an_ssh_alias_as_ssh_would(
+    fleet_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    url: str,
+    resolved: str | None,
+    expected: str,
+) -> None:
+    from projects_orchestrator.landing import origin_repo
+
+    def fake(args: list[str], cwd: Path, timeout: float = 30.0) -> object:  # noqa: ARG001
+        if args[0] != "ssh":
+            return _Ok(url)
+        assert args == ["ssh", "-G", "work"]
+        return _Ok("" if resolved is None else f"user git\nhostname {resolved}\nport 22\n")
+
+    project = make_project(fleet_dir, "alpha")
+    monkeypatch.setattr("projects_orchestrator.landing._run_argv", fake)
     assert origin_repo(project) == expected
 
 

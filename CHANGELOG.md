@@ -85,6 +85,9 @@ version's only source. `tests/test_version.py` fails when they disagree.
   the answer, so GHE.com and GHES children keep working (project-init ADR-013),
   and an `origin` that `gh` cannot be pointed at is refused rather than left to
   `gh`'s own resolution (#286).
+- An `origin` written with an SSH config alias (`git@work:owner/name`) resolves to
+  the host `ssh` would dial, and a rooted host name (`github.com.`) is read without
+  its dot instead of refusing every write (#300).
 
 ## [0.3.0] - 2026-09-19
 
