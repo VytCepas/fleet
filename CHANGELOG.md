@@ -88,6 +88,8 @@ version's only source. `tests/test_version.py` fails when they disagree.
 - An `origin` written with an SSH config alias (`git@work:owner/name`) resolves to
   the host `ssh` would dial, and a rooted host name (`github.com.`) is read without
   its dot instead of refusing every write (#300).
+- The vendored descriptor schema is Yard's current one again: it declares the
+  `scope` marker and `project.project_init_digest` (#179).
 
 ## [0.3.0] - 2026-09-19
 
