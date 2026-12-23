@@ -6,10 +6,14 @@ import hashlib
 import subprocess
 from pathlib import Path
 
+import pytest
 from conftest import git_init, make_project, make_project_v2
 
+from projects_orchestrator.__main__ import main
+from projects_orchestrator.controller import ControllerContext, Intent, dispatch
 from projects_orchestrator.descriptor import load_descriptor
 from projects_orchestrator.drift import compute_drift, hook_health
+from projects_orchestrator.registry import FleetConfig
 
 CONFIG_WITH_MANIFEST = """\
 project:
@@ -182,3 +186,67 @@ def test_hook_health_sees_hooks_from_inside_a_worktree(fleet_dir: Path) -> None:
     descriptor = load_descriptor(worktree)
     assert descriptor is not None
     assert hook_health(descriptor) == "ok"
+
+
+# --- accepted local edits (#352) ----------------------------------------------------
+
+
+def _accepting(fleet_dir: Path, current: str, accepted_block: str):
+    """A project whose README was scaffolded as `hello`, now holds `current`."""
+    recorded = hashlib.sha256(b"hello").hexdigest()
+    config = CONFIG_WITH_MANIFEST.format(name="alpha", readme_hash=recorded) + accepted_block
+    project = make_project(fleet_dir, "alpha", config_text=config)
+    (project / "README.md").write_text(current, encoding="utf-8")
+    return load_descriptor(project)
+
+
+def _accept(path: str, text: str) -> str:
+    return f'\ndrift:\n  accepted:\n    {path}: "{hashlib.sha256(text.encode()).hexdigest()}"\n'
+
+
+def test_an_accepted_edit_is_reported_apart_from_drift(fleet_dir: Path) -> None:
+    report = compute_drift(_accepting(fleet_dir, "ours", _accept("README.md", "ours")))
+    assert (report.status, report.modified, report.accepted) == ("clean", (), ("README.md",))
+    assert report.summary == "none"
+
+
+def test_an_accepted_file_edited_again_is_drift_again(fleet_dir: Path) -> None:
+    report = compute_drift(_accepting(fleet_dir, "ours, edited", _accept("README.md", "ours")))
+    assert (report.status, report.modified, report.accepted) == ("drift", ("README.md",), ())
+
+
+def test_an_accepted_hash_may_be_written_in_upper_case(fleet_dir: Path) -> None:
+    block = _accept("README.md", "ours")
+    head, digest = block.rsplit(' "', 1)
+    report = compute_drift(_accepting(fleet_dir, "ours", f'{head} "{digest.upper()}'))
+    assert report.accepted == ("README.md",)
+
+
+def test_accepting_content_does_not_excuse_a_deleted_file(fleet_dir: Path) -> None:
+    descriptor = _accepting(fleet_dir, "ours", _accept("README.md", "ours"))
+    (descriptor.path / "README.md").unlink()
+    report = compute_drift(descriptor)
+    assert (report.status, report.missing, report.accepted) == ("drift", ("README.md",), ())
+
+
+@pytest.mark.parametrize(
+    "block",
+    ["\ndrift: true\n", "\ndrift:\n  accepted: [README.md]\n", "\ndrift:\n  accepted: {}\n"],
+    ids=["not-a-mapping", "paths-without-hashes", "empty"],
+)
+def test_a_malformed_acceptance_accepts_nothing(fleet_dir: Path, block: str) -> None:
+    report = compute_drift(_accepting(fleet_dir, "ours", block))
+    assert (report.status, report.modified, report.accepted) == ("drift", ("README.md",), ())
+
+
+def test_the_drift_verb_lists_accepted_files_and_exits_clean(fleet_dir: Path, capsys) -> None:
+    _accepting(fleet_dir, "ours", _accept("README.md", "ours"))
+    assert main(["drift", "--root", str(fleet_dir)]) == 0
+    assert capsys.readouterr().out.splitlines() == ["alpha: none", "  accepted: README.md"]
+
+
+def test_the_controller_drift_verb_lists_accepted_files(fleet_dir: Path) -> None:
+    descriptor = _accepting(fleet_dir, "ours", _accept("README.md", "ours"))
+    context = ControllerContext(FleetConfig(roots=(descriptor.path.parent,)))
+    lines = list(dispatch(Intent(verb="drift"), context))
+    assert lines == ["alpha: none", "  accepted: README.md"]

@@ -261,6 +261,8 @@ def _dispatch_drift(ctx: ControllerContext, intent: Intent) -> Iterator[str]:
             yield f"  modified: {relpath}"
         for relpath in report.missing:
             yield f"  missing:  {relpath}"
+        for relpath in report.accepted:
+            yield f"  accepted: {relpath}"
 
 
 def _dispatch_doctor(ctx: ControllerContext, intent: Intent) -> Iterator[str]:

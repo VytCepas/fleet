@@ -93,6 +93,10 @@ version's only source. `tests/test_version.py` fails when they disagree.
 - `upgrade-plan` no longer lets two repos on one version with different templates
   look alike: it reads `project_init_digest` and reports how many same-version repos
   it differs from, or `templates unknown` when there is nothing to compare.
+- `drift` stops counting a local edit the repo has accepted. Record the file and
+  its `shasum -a 256` under `drift.accepted` in `.agents/config.yaml`, above the
+  scaffold record; it is listed as `accepted`, and a further change to it is drift
+  again until the next `upgrade` drops the file from the manifest (#352).
 
 ## [0.3.0] - 2026-09-19
 

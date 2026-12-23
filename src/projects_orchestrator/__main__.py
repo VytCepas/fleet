@@ -531,6 +531,8 @@ def _cmd_drift(args: argparse.Namespace) -> int:
             print(f"  modified: {relpath}")
         for relpath in report.missing:
             print(f"  missing:  {relpath}")
+        for relpath in report.accepted:
+            print(f"  accepted: {relpath}")
     return _unresolved_rc(fleet, rc)
 
 
