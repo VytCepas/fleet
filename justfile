@@ -8,6 +8,7 @@
 # step before the day-one guards in typecheck/test-cov can even run.
 [doc("install/sync dev dependencies (PEP 735 dependency-group; add tools with `uv add --dev`).")]
 setup:
+    sh -c 'if [ -f .agents/scripts/install-hooks.sh ] && [ -d .git ]; then bash .agents/scripts/install-hooks.sh; fi'
     sh -c 'if [ ! -f pyproject.toml ]; then echo "No pyproject.toml yet — nothing to sync."; elif grep -q "^\[dependency-groups\]" pyproject.toml; then uv sync --group dev; else uv sync; fi'
 
 # lint project code (docstring + complexity gates per ruff.toml).
@@ -22,23 +23,16 @@ lint:
     uv run ruff format --check .
     sh -c 'if command -v shellcheck >/dev/null 2>&1; then find .agents -name "*.sh" -exec shellcheck -S error -x {} +; else echo "shellcheck not installed — skipping shell lint (CI still runs it). Install: https://github.com/koalaman/shellcheck#installing or run \`mise install\`."; fi'
     sh -c 'if command -v shfmt >/dev/null 2>&1; then find .agents -name "*.sh" -exec shfmt -d -i 2 {} +; else echo "shfmt not installed — skipping shfmt check (CI still runs it). Install: https://github.com/mvdan/sh#shfmt or run \`mise install\`."; fi'
-    bash .agents/scripts/lint_context_budget.sh
-    uv run python .agents/scripts/check_test_contract.py exit-codes
-    PYTEST_ADDOPTS="-o addopts=" uv run --with pytest --with hypothesis python .agents/scripts/check_test_contract.py discovery
+    bash .agents/scripts/lint-context-budget.sh
+    just naming
+    just toolchain
     just docs-check
-
-# docs front matter and generated-file headers, strict: every docs/**/*.md carries kind, owner and status; a
-# generated-by: header equals its contracts/fresh-checks.tsv row, and each listed file equals a fresh regeneration
-# (judged by the vendored doc-shape.sh and doc-fresh-verify.sh; the meta-file standard).
-[doc("docs front matter + generated-file freshness (gates/doc-check.sh --strict)")]
-docs-check:
-    sh gates/doc-check.sh --strict
-
-# the naming standard over this repo, with naming-exemptions.tsv applied (gates/naming-check.sh). The judge is the standard's
-# checkout, named by NAMING_STANDARD_REPO; without one the gate says UNCHECKED and exits 3, never a pass (verbs.tsv, standard#1428).
-[doc("naming standard check (gates/naming-check.sh); exit 3 is unchecked, never a pass")]
-naming:
-    sh gates/naming-check.sh
+    just gate-checks
+    uv run python .agents/scripts/check-test-contract.py exit-codes
+    PYTEST_ADDOPTS="-o addopts=" uv run --with pytest --with hypothesis python .agents/scripts/check-test-contract.py discovery
+    uv run python .agents/scripts/check-test-contract.py validation --warn
+    uv run python .agents/scripts/check-layers.py
+    uv run python .agents/scripts/check-comments.py
 
 # static type check (strict mode per mypy.ini; add mypy with `uv add --dev mypy`)
 # no-op on a fresh scaffold with no src/ yet — mypy errors on a missing path.
@@ -88,12 +82,17 @@ test-mutation:
     uv run --with mutmut mutmut export-cicd-stats
 
 # dependency vulnerability scan against known CVEs/advisories (PI-568).
-# complements package_guard.py, which only blocks installing a package that
+# complements admission_package.py, which only blocks installing a package that
 # doesn't exist or looks typosquatted — this catches a real, correctly-
 # spelled dependency with a known vulnerability already in the lockfile.
+# It audits the exported lock, never an environment: `uv run --with pip-audit`
+# scanned pip-audit's own dependencies too, and a stale certifi there held a
+# project with none red for a week (PI-1111).
+# --cache-dir: platformdirs 4.14 refuses pip-audit's default cache when $HOME is
+# writable by another user, as /home/runner is on GitHub-hosted runners.
 [doc("dependency vulnerability scan against known CVEs/advisories (PI-568).")]
 audit:
-    sh -c 'if [ -f pyproject.toml ] || [ -f requirements.txt ] || [ -f uv.lock ]; then uv run --with pip-audit pip-audit; else echo "No Python dependency manifest yet — nothing to audit."; fi'
+    sh -c 'if [ -f pyproject.toml ] || [ -f uv.lock ]; then f="$(mktemp "${TMPDIR:-/tmp}/audit.XXXXXX")" && uv export --all-extras --all-groups --no-emit-workspace --no-hashes -q > "$f" && uvx pip-audit --disable-pip --no-deps -r "$f" --cache-dir "${XDG_CACHE_HOME:-$HOME/.cache}/pip-audit"; rc=$?; rm -f "$f"; exit "$rc"; elif [ -f requirements.txt ]; then uvx pip-audit -r requirements.txt --cache-dir "${XDG_CACHE_HOME:-$HOME/.cache}/pip-audit"; else echo "No Python dependency manifest yet — nothing to audit."; fi'
 
 # What changed in the FLEET since the last digest run (#98) — not a dependency
 # scan; that's `just audit` above. Set PO_DIGEST_WEBHOOK to also push the delta
@@ -135,12 +134,47 @@ license:
 fuzz:
     uv run --with hypothesis --with pytest-xdist pytest -n auto --tb=short -q
 
+# the naming standard over this repo, as a ratchet: new findings fail, a fixed
+# finding must be deleted from gates/naming.baseline. Judges with the vendored package in
+# vendor/naming/ (no checkout of the standard needed); UNCHECKED exits 3, never a pass. Guarded so
+# an upgrade that declined the `naming-gate` addition group keeps a working `just lint`.
+[doc("naming standard ratchet (gates/naming-check.sh)")]
+naming:
+    sh -c 'if [ -f gates/naming-check.sh ]; then sh gates/naming-check.sh; else echo "naming gate not installed here (project-init upgrade --apply --accept-new naming-gate)"; fi'
+
+# the agent-readiness level L0-L4 of this repo (tests, lint, reproducible env, Stop gate, required
+# CI gate), read by project-init's own doctor. Exit 3 when project-init is not installed: unchecked.
+[doc("agent-readiness level L0-L4 (project-init doctor --readiness)")]
+readiness:
+    sh -c 'if command -v project-init >/dev/null 2>&1; then project-init doctor --readiness .; else echo "readiness: UNCHECKED, project-init is not installed (install it from the source in .agents/config.yaml, pinned to a release tag)" >&2; exit 3; fi'
+
+# the uv/bun toolchain rule: bare pip, python -m venv, pipx, npm, npx, yarn and pnpm are findings where uv.lock or
+# bun.lock owns the language. A ratchet like `naming`: a new finding fails, a fixed one is deleted from
+# gates/toolchain.baseline. Not applicable (exit 0) with neither lockfile. Guarded like `naming`.
+[doc("uv/bun toolchain ratchet (gates/toolchain-check.sh)")]
+toolchain:
+    sh -c 'if [ -f gates/toolchain-check.sh ]; then sh gates/toolchain-check.sh; else echo "toolchain gate not installed here (project-init upgrade --apply --accept-new naming-gate)"; fi'
+
+# docs front matter and generated-file headers (kind, owner, status; generated-by equals contracts/fresh-checks.tsv).
+# A ratchet like `naming`: a new finding fails, a fixed one is deleted from gates/doc.baseline; `sh gates/doc-check.sh --strict`
+# makes every finding red. Guarded like `naming`.
+[doc("docs front matter + generated headers (gates/doc-check.sh)")]
+docs-check:
+    sh -c 'if [ -f gates/doc-check.sh ]; then sh gates/doc-check.sh; else echo "doc gate not installed here (project-init upgrade --apply --accept-new naming-gate)"; fi'
+
+# baseline-growth (a baseline only shrinks), config-check (mise keys, release-age hold, allowJs) and the memory schema when the auto tier ships it. Guarded like `naming`.
+[doc("baseline-growth + config-check + memory lint (gates/)")]
+gate-checks:
+    sh -c 'if [ -f gates/baseline-growth.sh ]; then sh gates/baseline-growth.sh; else echo "baseline-growth gate not installed here (project-init upgrade --apply --accept-new naming-gate)"; fi'
+    sh -c 'if [ -f gates/config-check.sh ]; then sh gates/config-check.sh; else echo "config-check gate not installed here (project-init upgrade --apply --accept-new naming-gate)"; fi'
+    sh -c 'if [ -f .agents/scripts/lint-memory.sh ]; then bash .agents/scripts/lint-memory.sh; fi'
+
 # what CI runs (the full gate)
 ci: setup lint typecheck test-cov audit
 
-# fast local gate for the pre-push hook: lint + parallel tests (CI is the full
-# backstop, so pre-push stays fast and doesn't re-run typecheck/coverage/audit)
-[doc("fast local gate for the pre-push hook")]
+# fast local loop by hand: lint + parallel tests. The pre-push hook runs only
+# `lint` (yard#1149); CI is the full backstop and runs the tests on every push
+[doc("fast local loop: lint + tests")]
 fast-ci: lint test
 
 # route CI to a self-hosted runner when Actions minutes run out (PI-666);
@@ -161,9 +195,9 @@ docs:
 scan:
     gitleaks git --pre-commit --staged --redact --no-banner --verbose
 
-# regenerate .agents/docs/CODE_MAP.md (low-token "what does what" map; read before grepping)
+# regenerate .agents/docs/code-map.md (low-token "what does what" map; read before grepping)
 code-map:
-    uv run python .agents/scripts/gen_code_map.py
+    uv run python .agents/scripts/generate-code-map.py
 
 # is the vendored project-init contract still what upstream ships? (#106)
 # The contract tests guard the copy vendored HERE; this guards that copy against

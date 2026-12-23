@@ -5,7 +5,7 @@ report and one exit code. It adds no new probe beyond a memory-schema lint and
 the ``deps`` updater checks (acting, and a release-age cooldown): it composes :func:`doctor.diagnose` (contract
 conformance), scaffold-drift *divergence* (``doctor`` only checks that a
 manifest exists), and check freshness — plus a memory pass that ports
-``lint_memory.sh``'s intent into the
+``lint-memory.sh``'s intent into the
 never-raise engine.
 
 ``doctor`` stays the focused contract-conformance command; ``audit`` is the

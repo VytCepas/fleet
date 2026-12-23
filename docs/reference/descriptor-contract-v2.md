@@ -80,7 +80,7 @@ run `flyctl`/`gcloud` locally either — it dispatches the child's own
 production credentials stay in the child's review-gated CI and never enter the
 orchestrator. This is the same dispatch pattern as `upgrade-plan --apply`, and
 it is dry-run by default (only `--apply` fires). See
-[ADR-005](../../.claude/docs/adr/adr-005-cloud-control-plane.md).
+[ADR-005](../../.agents/docs/decisions/adr-005-cloud-control-plane.md).
 
 ### `observability.path` — where guard/usage logs live
 

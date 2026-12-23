@@ -1,0 +1,19 @@
+# Import-layer rules. Empty means off. Fill in layers, then `just lint` fails on
+# any import a layer is not allowed to make (check-layers.py, Python repos).
+#
+# A layer owns the code under its paths. It may import itself, third-party
+# packages and the layers named in may_import, and nothing else in the repo.
+# Example:
+#
+# [[layer]]
+# name = "domain"
+# paths = ["src/app/domain"]
+# may_import = []
+#
+# [[layer]]
+# name = "api"
+# paths = ["src/app/api"]
+# may_import = ["domain"]
+#
+# Non-Python repos: use the language's own tool with the same layer table
+# (dependency-cruiser or eslint no-restricted-imports, depguard, cargo-deny).
