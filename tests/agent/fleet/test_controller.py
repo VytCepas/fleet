@@ -287,6 +287,21 @@ def test_dispatch_upgrade_reports_per_project(fleet_dir: Path) -> None:
     assert lines[0].startswith("alpha: ")
 
 
+def test_dispatch_upgrade_tells_apart_templates_on_one_version(fleet_dir: Path) -> None:
+    for name, digest in (("alpha", "a" * 12), ("beta", "b" * 12)):
+        project = make_project(fleet_dir, name)
+        config = project / ".agents" / "config.yaml"
+        config.parent.mkdir(exist_ok=True)
+        config.write_text(
+            f'project:\n  name: {name}\n  project_init_version: "1.2.2"\n'
+            f'  project_init_digest: "{digest}"\n'
+        )
+    everyone = list(dispatch(parse_command("upgrade"), _ctx(fleet_dir)))
+    assert all("templates differ from 1 of 1" in line for line in everyone)
+    one = list(dispatch(parse_command("upgrade alpha"), _ctx(fleet_dir)))
+    assert "templates differ from 1 of 1" in one[0]
+
+
 def test_dispatch_ask_is_disabled(fleet_dir: Path) -> None:
     make_project(fleet_dir, "alpha")
     lines = list(dispatch(parse_command("/ask anything"), _ctx(fleet_dir)))

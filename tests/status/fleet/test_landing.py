@@ -443,6 +443,10 @@ def test_origin_repo_reads_owner_and_name_from_the_origin_url(
         # No answer, or one that is not a host: the written name stands.
         ("git@work:acme/alpha.git", None, "work/acme/alpha"),
         ("git@work:acme/alpha.git", "-evil", "work/acme/alpha"),
+        ("git@github.com-work:acme/alpha.git", "github.com", "github.com/acme/alpha"),
+        # A real host whose ssh config dials another address keeps its name: gh needs that one.
+        ("git@ghes.example.com:acme/alpha.git", "10.0.0.5", "ghes.example.com/acme/alpha"),
+        ("git@ghes.example.com:acme/alpha.git", "ssh.example.com", "ghes.example.com/acme/alpha"),
     ],
 )
 def test_origin_repo_resolves_an_ssh_alias_as_ssh_would(
@@ -457,7 +461,7 @@ def test_origin_repo_resolves_an_ssh_alias_as_ssh_would(
     def fake(args: list[str], cwd: Path, timeout: float = 30.0) -> object:  # noqa: ARG001
         if args[0] != "ssh":
             return _Ok(url)
-        assert args == ["ssh", "-G", "work"]
+        assert args[:2] == ["ssh", "-G"] and args[2] in url
         return _Ok("" if resolved is None else f"user git\nhostname {resolved}\nport 22\n")
 
     project = make_project(fleet_dir, "alpha")

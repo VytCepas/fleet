@@ -151,6 +151,15 @@ def _template_standing(
     return (DIFFERS if differing else SAME), len(others), differing
 
 
+def template_cell(row: UpgradeRow) -> str:
+    """Render the template digest against same-version repos (pure)."""
+    if row.template_status == "differs":
+        return f"templates differ from {row.template_differing} of {row.template_compared}"
+    if row.template_status == "same":
+        return f"templates match {row.template_compared} of {row.template_compared}"
+    return "templates unknown"
+
+
 def _prs_cell(cached: dict[str, CheckResult] | None) -> str:
     """Render the cached open-PR count (``?`` when unknown/never probed)."""
     result = (cached or {}).get("prs")

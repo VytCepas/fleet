@@ -192,16 +192,18 @@ def _ssh_hostname(host: str, repo: Path) -> str:
     """The host ``ssh`` would dial for ``host``, so an ``~/.ssh/config`` alias resolves.
 
     ``gh`` does this only when it picks the repository itself: ``--repo work/o/n`` dials a
-    host called ``work`` (#300). The written name stands when ssh gives no usable answer.
+    host called ``work`` (#300). The written name stands when ssh gives no usable answer,
+    and when it is a dotted host that ssh only dials elsewhere: gh needs the forge's own name.
     """
     if not re.fullmatch(_NAMED_HOST, host):
         return host
     config = _run_argv(["ssh", "-G", host], cwd=repo)
     lines = config.stdout.splitlines() if config.ok else []
     resolved = next((ln.split()[1] for ln in lines if ln.startswith("hostname ")), "")
-    if resolved.lower() == "ssh.github.com":  # GitHub's SSH-over-443 name; gh maps it back
+    # `ssh.github.com` is GitHub's SSH-over-443 name.
+    if resolved.lower() in ("github.com", "ssh.github.com"):
         return "github.com"
-    if resolved.lower() == host.lower() or not re.fullmatch(_NAMED_HOST, resolved):
+    if "." in host or not re.fullmatch(_NAMED_HOST, resolved):
         return host
     return resolved
 

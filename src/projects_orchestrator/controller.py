@@ -41,7 +41,7 @@ from projects_orchestrator.status import clean_worktree_head, collect_status
 from projects_orchestrator.supervisor import logs as run_logs
 from projects_orchestrator.supervisor import start as run_start
 from projects_orchestrator.supervisor import stop as run_stop
-from projects_orchestrator.upgrade import upgrade_plan
+from projects_orchestrator.upgrade import template_cell, upgrade_plan
 
 HELP_TEXT = """\
 commands:
@@ -486,9 +486,12 @@ def _dispatch_upgrade(ctx: ControllerContext, intent: Intent) -> Iterator[str]:
         yield selected
         return
     latest = latest_upstream_version(Path.cwd())
-    rows = upgrade_plan(selected, latest, cache.load_results(ctx.cache_file))
-    for row in rows:
-        yield f"{row.project}: {row.status} (scaffold {row.scaffold_version}, drift {row.drift})"
+    cached = cache.load_results(ctx.cache_file)
+    for row in upgrade_plan(selected, latest, cached, peers=list(ctx.fleet.descriptors)):
+        yield (
+            f"{row.project}: {row.status} (scaffold {row.scaffold_version}, "
+            f"drift {row.drift}, {template_cell(row)})"
+        )
 
 
 # Engine verbs: each handler reads the fleet and streams result lines.
