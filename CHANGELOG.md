@@ -90,6 +90,9 @@ version's only source. `tests/test_version.py` fails when they disagree.
   its dot instead of refusing every write (#300).
 - The vendored descriptor schema is Yard's current one again: it declares the
   `scope` marker and `project.project_init_digest` (#179).
+- `upgrade-plan` no longer lets two repos on one version with different templates
+  look alike: it reads `project_init_digest` and reports how many same-version repos
+  it differs from, or `templates unknown` when there is nothing to compare.
 
 ## [0.3.0] - 2026-09-19
 

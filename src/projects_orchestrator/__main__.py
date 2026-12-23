@@ -745,6 +745,15 @@ def _plugin_cell(row: UpgradeRow) -> str:
     return f"plugin {row.plugin_version} {row.plugin_status}"
 
 
+def _template_cell(row: UpgradeRow) -> str:
+    """Render the template digest against same-version repos (pure)."""
+    if row.template_status == "differs":
+        return f"templates differ from {row.template_differing} of {row.template_compared}"
+    if row.template_status == "same":
+        return f"templates match {row.template_compared} of {row.template_compared}"
+    return "templates unknown"
+
+
 def _cmd_upgrade_plan(args: argparse.Namespace) -> int:
     """Compare each project's scaffold version against upstream project-init.
 
@@ -761,7 +770,11 @@ def _cmd_upgrade_plan(args: argparse.Namespace) -> int:
         selected = [descriptor]
     latest = latest_upstream_version(Path.cwd())
     rows = upgrade_plan(
-        selected, latest, cache.load_results(), plugin_latest=latest_plugin_version(Path.cwd())
+        selected,
+        latest,
+        cache.load_results(),
+        plugin_latest=latest_plugin_version(Path.cwd()),
+        peers=list(fleet.descriptors),
     )
     applied: dict[str, str] = {}
     if args.apply:
@@ -779,7 +792,7 @@ def _cmd_upgrade_plan(args: argparse.Namespace) -> int:
         line = (
             f"{row.project}: {row.status} "
             f"(scaffold {row.scaffold_version}, drift {row.drift}, PRs {row.open_prs}, "
-            f"{_plugin_cell(row)})"
+            f"{_plugin_cell(row)}, {_template_cell(row)})"
         )
         if row.reason:
             line += f" — {row.reason}"

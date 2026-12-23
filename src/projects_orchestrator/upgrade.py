@@ -6,7 +6,10 @@ local drift summary and (from the checks cache) open-PR count. The plugin
 payload is judged separately (#212): the recorded
 ``project.project_init_plugin_version`` against the manifest on project-init's
 default branch, as ``ok | behind | unknown`` in its own field, because a
-release and the plugin it ships are two different versions. It is a pure
+release and the plugin it ships are two different versions. A version does not
+move for every template change, so the recorded ``project_init_digest`` is
+compared too, between the fleet's repos on one version: upstream publishes no
+digest of its own, so none of these says a repo is current. It is a pure
 reader; the only write path is dispatching a child's own upgrade workflow
 (``adapters.project_init.trigger_upgrade``), never a direct tree edit.
 """
@@ -25,6 +28,9 @@ OUTDATED = "outdated"
 UNKNOWN = "unknown"
 #: A plugin payload older than the one project-init's default branch ships.
 BEHIND = "behind"
+#: Template digests of the other repos on the same scaffold version.
+SAME = "same"
+DIFFERS = "differs"
 
 
 @dataclass(frozen=True)
@@ -46,6 +52,11 @@ class UpgradeRow:
             (``-`` when it could not be read).
         plugin_status: ``ok`` (at or ahead of upstream) | ``behind`` |
             ``unknown``. Separate from ``status``, which judges the scaffold.
+        template_digest: The recorded ``project_init_digest`` (``-`` when absent).
+        template_status: ``same`` | ``differs`` against the other repos on this
+            scaffold version; ``unknown`` with no digest here or none to compare.
+        template_compared: How many of those repos record a digest.
+        template_differing: How many of them record a different one.
     """
 
     project: str
@@ -57,6 +68,10 @@ class UpgradeRow:
     plugin_version: str = "-"
     plugin_latest: str = "-"
     plugin_status: str = UNKNOWN
+    template_digest: str = "-"
+    template_status: str = UNKNOWN
+    template_compared: int = 0
+    template_differing: int = 0
 
 
 def plan_status(current: tuple[int, ...] | None, latest: tuple[int, ...] | None) -> str:
@@ -113,6 +128,29 @@ def unknown_reason(
     return ""
 
 
+def _template_standing(
+    descriptor: ProjectDescriptor, peers: list[ProjectDescriptor]
+) -> tuple[str, int, int]:
+    """``(status, compared, differing)`` for a repo's template digest (pure).
+
+    Only repos on the same scaffold version are compared: across versions the
+    templates are expected to differ, and ``status`` already says so.
+    """
+    digest = descriptor.project_init_digest
+    version = parse_scaffold_version(descriptor.project_init_version)
+    others = [
+        peer.project_init_digest
+        for peer in peers
+        if peer.path != descriptor.path
+        and peer.project_init_digest
+        and parse_scaffold_version(peer.project_init_version) == version
+    ]
+    if not digest or version is None or not others:
+        return UNKNOWN, 0, 0
+    differing = sum(1 for other in others if other != digest)
+    return (DIFFERS if differing else SAME), len(others), differing
+
+
 def _prs_cell(cached: dict[str, CheckResult] | None) -> str:
     """Render the cached open-PR count (``?`` when unknown/never probed)."""
     result = (cached or {}).get("prs")
@@ -126,6 +164,7 @@ def build_row(
     latest: tuple[int, ...] | None,
     cached: dict[str, CheckResult] | None = None,
     plugin_latest: tuple[int, ...] | None = None,
+    peers: list[ProjectDescriptor] | None = None,
 ) -> UpgradeRow:
     """Build one upgrade-plan row for a project (never raises).
 
@@ -135,6 +174,7 @@ def build_row(
         cached: Last-known check results for the project, for the PR count.
         plugin_latest: The plugin version upstream's default branch ships, or
             ``None`` when unknown.
+        peers: The fleet the template digest is compared against.
 
     Returns:
         The composed :class:`UpgradeRow`.
@@ -142,6 +182,7 @@ def build_row(
     current = parse_scaffold_version(descriptor.project_init_version)
     version = descriptor.project_init_version
     plugin = descriptor.project_init_plugin_version
+    templates, compared, differing = _template_standing(descriptor, peers or [])
     return UpgradeRow(
         project=descriptor.name,
         scaffold_version=version if version != "unknown" else "-",
@@ -152,6 +193,10 @@ def build_row(
         plugin_version=plugin if plugin != "unknown" else "-",
         plugin_latest=_display(plugin_latest),
         plugin_status=plugin_status(parse_scaffold_version(plugin), plugin_latest),
+        template_digest=descriptor.project_init_digest or "-",
+        template_status=templates,
+        template_compared=compared,
+        template_differing=differing,
     )
 
 
@@ -160,6 +205,7 @@ def upgrade_plan(
     latest: tuple[int, ...] | None,
     cache: dict[str, dict[str, CheckResult]] | None = None,
     plugin_latest: tuple[int, ...] | None = None,
+    peers: list[ProjectDescriptor] | None = None,
 ) -> list[UpgradeRow]:
     """Build the whole fleet's upgrade plan (pure over its inputs).
 
@@ -168,9 +214,11 @@ def upgrade_plan(
         latest: The latest upstream version, or ``None`` when unknown.
         cache: ``{project: {task: CheckResult}}`` for PR counts.
         plugin_latest: The plugin version upstream's default branch ships.
+        peers: The whole fleet, when ``descriptors`` is a selection of it.
 
     Returns:
         One :class:`UpgradeRow` per project, in input order.
     """
     cache = cache or {}
-    return [build_row(d, latest, cache.get(d.name), plugin_latest) for d in descriptors]
+    fleet = descriptors if peers is None else peers
+    return [build_row(d, latest, cache.get(d.name), plugin_latest, fleet) for d in descriptors]
