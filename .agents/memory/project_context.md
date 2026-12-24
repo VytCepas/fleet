@@ -8,7 +8,7 @@ type: project
 
 - **Fact:** The fleet engine (descriptor/registry/status/checks/cache/memory/fleet/controller) landed 2026-07-02; design is recorded in ADR-003.
   **Why:** Ground follow-up work in the accepted architecture instead of re-deriving it.
-  **How to apply:** Read `.claude/docs/adr/adr-003-fleet-engine.md` before changing engine modules; keep new engine code never-raise and UI-free.
+  **How to apply:** Read `.agents/docs/decisions/adr-003-fleet-engine.md` before changing engine modules; keep new engine code never-raise and UI-free.
 
 - **Fact:** Fleet membership is defined by `fleet.yaml` (roots/projects/exclude) or defaults to `$PO_FLEET_ROOT`, else `$PORT_ROOT`, else `~/port` — the directory the repos live in side by side (#313).
   **Why:** Discovery is configuration, not code; users control the fleet without touching Python.

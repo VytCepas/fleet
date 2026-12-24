@@ -160,6 +160,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          fetch-depth: 0  # check-comments judges the diff from the merge-base
 
 
       - name: Install uv
@@ -244,18 +246,18 @@ jobs:
       - name: Typecheck
         run: just typecheck
 
-      # PI-686: CODE_MAP.md's header tells agents to "read this before grepping",
+      # PI-686: code-map.md's header tells agents to "read this before grepping",
       # but nothing checked it was current — the generator shipped wired only to
       # a manual `just code-map`, so the map rotted silently and agents were
-      # routed to a stale index. Regenerate into a temp dir (gen_code_map.py
-      # writes .agents/docs/CODE_MAP.md relative to cwd) and compare bytes;
+      # routed to a stale index. Regenerate into a temp dir (generate-code-map.py
+      # writes .agents/docs/code-map.md relative to cwd) and compare bytes;
       # never rewrite the committed file in CI. Skips cleanly before the first
       # `just code-map` run, so a fresh scaffold is not born red.
       - name: CODE_MAP is current
         run: |
           set -euo pipefail
-          map=".agents/docs/CODE_MAP.md"
-          gen=".agents/scripts/gen_code_map.py"
+          map=".agents/docs/code-map.md"
+          gen=".agents/scripts/generate-code-map.py"
           # A python scaffold always ships the generator, so its absence is a
           # broken scaffold, not a not-yet-generated map — fail rather than
           # silently pass a check that can never run (PR #724 review).
@@ -274,7 +276,7 @@ jobs:
           ( cd "$tmp" && uv run --no-project python \
               "$GITHUB_WORKSPACE/$gen" "$GITHUB_WORKSPACE/$scan" >/dev/null )
           if ! cmp -s "$tmp/$map" "$map"; then
-            echo "::error file=$map::CODE_MAP.md is stale — run 'just code-map' and commit"
+            echo "::error file=$map::code-map.md is stale — run 'just code-map' and commit"
             diff -u "$map" "$tmp/$map" | head -n 40 || true
             exit 1
           fi
@@ -289,7 +291,7 @@ jobs:
       - name: Tests — parallel, coverage-gated
         run: just test-cov
 
-      # Dependency vulnerability scan (PI-568). Complements package_guard.py,
+      # Dependency vulnerability scan (PI-568). Complements admission_package.py,
       # which only blocks installing a package that doesn't exist or looks
       # typosquatted — this catches a real, correctly-spelled dependency
       # already in the lockfile with a known CVE/advisory.
@@ -320,14 +322,13 @@ jobs:
           gh run view --log-failed
           \`\`\`
 
-          Fix the issues, then run \`.agents/scripts/push_branch.sh\` to re-trigger CI."
+          Fix the issues, then run \`.agents/scripts/push-branch.sh\` to re-trigger CI."
 
 
   # Optimization #2: Split heavyweight tests into separate job
   # Only run integration/smoke tests after fast lint+unit tests pass
   # Adjust this job based on your actual integration test needs.
-  # Non-blocking (NOT in ci-gate's needs) — add it there once your
-  # integration suite is stable enough to gate merges.
+  # In ci-gate's needs (#1154): a red integration suite blocks the merge.
   integration-tests:
     name: Integration tests
     runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-24.04' }}
@@ -556,10 +557,9 @@ jobs:
   # Semgrep: semantic/AST security backstop. gitleaks (above) is string-
   # pattern secret scanning; semgrep catches unsafe subprocess calls, SQL
   # injection, and other OWASP Top 10 shapes gitleaks can't see. Explicit
-  # rulesets (not --config=auto) for reproducibility. Not in ci-gate's
-  # needs — a finding never blocks a merge while the false-positive rate is
-  # calibrated, but --error still fails this job's own step so findings are
-  # visible. Promote to ci-gate's needs once calibrated.
+  # rulesets (not --config=auto) for reproducibility. In ci-gate's needs
+  # (#1154): --error fails the job, and PRs and pushes scan only findings new since the
+  # base commit (--baseline-commit), so old findings never block a merge.
   semgrep:
     name: Semgrep (semantic security scan)
     runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-24.04' }}
@@ -567,7 +567,7 @@ jobs:
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
-          # Full history: --baseline-commit (PR-only, below) needs the base
+          # Full history: --baseline-commit (PR and push, below) needs the base
           # commit reachable, not just the latest diff.
           fetch-depth: 0
 
@@ -586,10 +586,19 @@ jobs:
         run: |
           SEMGREP="uvx semgrep@1.168.0"
           RULESETS="--config p/secrets --config p/owasp-top-ten --config p/python"
+          # New-only on every event that has a base, so an old finding never turns main red
+          # now that semgrep is in ci-gate's needs: a PR compares with its base commit, a
+          # push with the commit before it. A new branch (all-zero `before`) or a schedule
+          # run has no base and scans everything.
+          BASE=""
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            # Scan only the diff against the PR's base commit.
-            $SEMGREP scan --error --metrics=off $RULESETS \
-              --baseline-commit "${{ github.event.pull_request.base.sha }}"
+            BASE="${{ github.event.pull_request.base.sha }}"
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            BASE="${{ github.event.before }}"
+          fi
+          case "$BASE" in 0000000000000000000000000000000000000000) BASE="" ;; esac
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            $SEMGREP scan --error --metrics=off $RULESETS --baseline-commit "$BASE"
           else
             $SEMGREP scan --error --metrics=off $RULESETS
           fi
@@ -597,9 +606,8 @@ jobs:
   # Dependency license compliance (#579): flag copyleft (GPL/AGPL) dependencies
   # pulled in transitively — a permissive-licensed project (MIT/Apache-2.0)
   # usually must not ship them. Free/OSS tooling per language, no paid service,
-  # runs entirely in CI. Non-blocking initially (NOT in ci-gate's needs) while
-  # the deny-list is calibrated — the same rollout semgrep/scorecard used;
-  # promote it into ci-gate once your license policy is settled. The deny-list
+  # runs entirely in CI. In ci-gate's needs (#1154): a denied license blocks
+  # the merge; tune the deny-list rather than dropping the gate. The deny-list
   # lives in the justfile's `license` recipe (or deny.toml for Rust).
   license-scan:
     name: Dependency license scan
@@ -813,7 +821,7 @@ jobs:
     name: CI gate
     runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-24.04' }}  # must follow the variable: it is the REQUIRED check — pinned, it can't start during a billing lockout and blocks the merge
     timeout-minutes: 10  # slowest 1.8
-    needs: [lint-and-test, secret-scan]
+    needs: [lint-and-test, secret-scan, semgrep, license-scan, integration-tests]
     if: always()
     steps:
       - name: Require all upstream jobs to succeed

@@ -3,7 +3,7 @@
 
   One bullet per memory file. Keep lines under ~150 chars.
   Each referenced file has frontmatter: name, description, type (user | feedback | project | reference).
-  See SCHEMA.md in this directory for the full convention.
+  See schema.md in this directory for the full convention.
 -->
 
 - [Project context](project_context.md) — goals, constraints, key decisions

@@ -1,0 +1,3 @@
+# naming-schemas.tsv - this repo's own .tsv registers, in the shape of vendor/naming/registry/schemas.tsv.
+id	header	columns	key	refs	owner	read_by	note
+.agents/ship-protected.tsv	row	glob class reason	glob+class		gate	-	the paths only the operator merges in this repo; empty on purpose

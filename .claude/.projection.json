@@ -2,14 +2,16 @@
   "paths": [
     "CAPABILITIES.md",
     "agents/README.md",
+    "layers.toml",
     "project-init.md",
-    "protected-paths.tsv",
-    "required-checks.tsv",
     "rules/hooks.md",
     "rules/python.md",
     "settings.json",
     "ship.conf",
+    "ship.config",
     "skills/README.md",
-    "skills/plan/SKILL.md"
+    "skills/plan/SKILL.md",
+    "skills/verify-feature/SKILL.md",
+    "templates/task.md"
   ]
 }

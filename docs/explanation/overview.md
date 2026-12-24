@@ -32,7 +32,7 @@ Three properties define the system and recur through every module:
 - **Never-raise.** Every module that touches a subprocess, the filesystem, or
   YAML returns degraded data instead of raising. A half-scaffolded, non-git, or
   timed-out project becomes an `unknown`/`fail` cell — the fleet view always
-  renders. See [ADR-003](../../.claude/docs/adr/adr-003-fleet-engine.md).
+  renders. See [ADR-003](../../.agents/docs/decisions/adr-003-fleet-engine.md).
 - **Offline-first.** Check outcomes persist per `(project, task)` under
   `$XDG_CACHE_HOME`. The status table answers "does it pass, and how fresh is
   that?" without re-running anything; only `ci` and `cloud-status` make network
@@ -197,8 +197,8 @@ Everything that rewrites a repo or mutates production goes through *that repo's
 own reviewed CI*, never through a shell the orchestrator (or an agent driving
 it) runs in. The `deploy` command is dry-run by default, and the REPL/TUI
 cockpit is plan-only — it reports what `deploy --apply` would dispatch but never
-fires it. See [ADR-005](../../.claude/docs/adr/adr-005-cloud-control-plane.md).
+fires it. See [ADR-005](../../.agents/docs/decisions/adr-005-cloud-control-plane.md).
 
-See [ADR-003: Fleet Engine](../../.claude/docs/adr/adr-003-fleet-engine.md) and
-[ADR-005: Cloud Control Plane](../../.claude/docs/adr/adr-005-cloud-control-plane.md)
+See [ADR-003: Fleet Engine](../../.agents/docs/decisions/adr-003-fleet-engine.md) and
+[ADR-005: Cloud Control Plane](../../.agents/docs/decisions/adr-005-cloud-control-plane.md)
 for the decision records behind this shape.

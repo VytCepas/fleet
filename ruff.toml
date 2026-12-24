@@ -6,7 +6,10 @@ line-length = 100
 extend-exclude = [".claude"]
 
 [lint]
-# D       enforced docstrings (Google style)
+# ERA     commented-out code (a comment is a why, not a graveyard)
+# Docstrings are NOT forced (no `D`): agents fill a forced docstring with a restatement of
+# the signature. Write one where a caller needs it; add "D" below to require them.
+# Comment length is checked separately (check-comments.py, .agents/comments.toml).
 # C901    cyclomatic complexity cap
 # PLR091x branch/argument/statement caps
 # RUF     ruff-native rules (e.g. mutable class defaults)
@@ -26,7 +29,7 @@ extend-exclude = [".claude"]
 # pylint ports beyond PLR091x — evaluated and found to mostly re-flag patterns
 # the groups above already catch, at a higher false-positive cost (PI-570).
 select = [
-    "E", "F", "W", "I", "N", "UP", "B", "SIM", "D", "C901",
+    "E", "F", "W", "I", "N", "UP", "B", "SIM", "ERA", "C901",
     "PLR0912", "PLR0913", "PLR0915", "RUF", "PERF", "PTH", "RET", "ARG", "A", "S", "BLE",
 ]
 ignore = ["E501"]

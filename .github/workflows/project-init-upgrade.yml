@@ -3,8 +3,11 @@
 # `.agents/` scaffold: run it on demand (or on a schedule) and review every
 # upgrade like a dependency bump. The job no-ops when there is no drift.
 #
-# Default trigger is manual (workflow_dispatch). Uncomment the schedule to check
-# on a cadence.
+# Default trigger is manual (workflow_dispatch), naming the project-init release
+# tag or commit to upgrade to. It installs exactly that and never a branch head:
+# the job can write to the repo, so what runs here is a reviewed, fixed version
+# (yard#995). Uncomment the schedule to check on a cadence; a scheduled run reads
+# the ref from the PROJECT_INIT_REF repository variable.
 #
 # NOTE: a PR opened with the built-in GITHUB_TOKEN won't automatically run other
 # workflows — CI on the upgrade PR is skipped (or left pending approval), not
@@ -14,6 +17,10 @@ name: project-init upgrade
 
 on:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "project-init release tag (vX.Y.Z) or full 40-character commit SHA"
+        required: true
   # schedule:
   #   - cron: "0 6 * * 1"   # Mondays 06:00 UTC
 
@@ -40,13 +47,22 @@ jobs:
         with:
           version: "0.11.7"
 
-      # Install project-init from the recorded source (host/fork-aware) and
-      # re-render the scaffold in place. The fresh checkout is a clean git tree,
-      # so the #242 clean-tree guard passes; --accept-new all adopts new
-      # additions so they appear in the PR for review.
+      # Install project-init from the recorded source (host/fork-aware), pinned to
+      # the named tag or commit, and re-render the scaffold in place. The fresh
+      # checkout is a clean git tree, so the #242 clean-tree guard passes;
+      # --accept-new all adopts new additions so they appear in the PR for review.
       - name: Run project-init upgrade
+        env:
+          REF: ${{ inputs.ref || vars.PROJECT_INIT_REF }}
         run: |
-          uvx --from "git+https://github.com/VytCepas/project-init.git" project-init upgrade . \
+          set -euo pipefail
+          # The whole value, not line by line: `main<newline>v1.2.3` is not a pin.
+          re='^(v[0-9]+\.[0-9]+\.[0-9]+|[0-9a-f]{40})$'
+          if [[ ! "$REF" =~ $re ]]; then
+            echo "::error::ref must be a release tag (vX.Y.Z) or a full 40-character commit SHA, not '$REF'"
+            exit 1
+          fi
+          uvx --from "git+https://github.com/VytCepas/project-init.git@$REF" project-init upgrade . \
             --apply --accept-new all
 
       - name: Open a pull request for the drift

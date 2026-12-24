@@ -1,6 +1,8 @@
 # projects-orchestrator
 
-Cross-project orchestration layer for agentic development.
+Cross-project orchestration layer for agentic development
+
+## What this is
 
 A root orchestrator that coordinates work across multiple projects scaffolded
 with [project-init](https://github.com/VytCepas/project-init): one interface
@@ -219,7 +221,7 @@ without a row here fails CI.
 
 ### Design
 
-See [`.agents/docs/adr/`](.agents/docs/adr/) — ADR-003 (fleet engine), ADR-005
+See [`.agents/docs/decisions/`](.agents/docs/decisions/) — ADR-003 (fleet engine), ADR-005
 (cloud control plane), ADR-006 (autonomous heal), ADR-007 (agent runs). Some
 decisions are cited by number in code and docs but not yet written up; those are
 tracked in #189 and marked where they are cited, so a dead link is never left
@@ -231,7 +233,24 @@ state under `$XDG_STATE_HOME/projects-orchestrator/`, and the controller is
 deterministic — `/ask` may only *select among existing intents*, and it may
 propose a `work` run but never launch one.
 
-## Development
+## Where the code lives
+
+- `src/` — the `projects_orchestrator` package
+- `tests/` — the test suite
+- `docs/` — tutorials, how-to guides, reference, explanation and decision records
+- `schemas/` — published JSON schemas
+- `fixtures/` — golden scaffolder output the tests read
+- `contracts/` — the register of generated files and their checks
+- `contrib/` — systemd units
+- `gates/`, `vendor/` — repo gates and the vendored naming standard
+
+Agent and project configuration is under [`.agents/`](.agents/). Agents start at
+[`AGENTS.md`](AGENTS.md).
+
+## How to run the tests
+
+Run `just test-quick` while editing and `just test` before pushing. `just --list`
+shows every recipe.
 
 ```sh
 just setup    # uv sync --group dev
@@ -246,6 +265,12 @@ Or directly:
 uv sync --group dev --extra tui
 uv run projects-orchestrator status
 ```
+
+## Where decisions are
+
+Architecture decisions are recorded as ADRs under [`.agents/docs/decisions/`](.agents/docs/decisions/),
+and box-wide `D-<n>` records under [`docs/decisions/`](docs/decisions/). Development guides are in
+[`.agents/docs/`](.agents/docs/).
 
 ## License
 
