@@ -9,6 +9,13 @@ body:
       options: [high, medium, low]
     validations:
       required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risk
+      description: "low = docs/comments, med = ordinary product code, high = migrations, auth, money, data deletion. Apply the label risk:<tier> to the PR."
+      options: [low, med, high]
+      default: 1
   - type: input
     id: area
     attributes:

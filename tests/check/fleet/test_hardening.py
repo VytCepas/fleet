@@ -30,7 +30,7 @@ def test_checklist_flags_missing_hooks(fleet_dir: Path) -> None:
 
 def test_missing_hooks_action_targets_agents_layout(fleet_dir: Path) -> None:
     # The hooks item's whole job is to name the script to run. It named
-    # `.claude/scripts/install_hooks.sh` on every project regardless of layout —
+    # `.claude/scripts/install-hooks.sh` on every project regardless of layout —
     # a path that does not exist on a PI-627 scaffold, where the lifecycle
     # scripts live under `.agents/`. An action line that 404s is worse than none.
     project = make_project(fleet_dir, "alpha", layout=".agents")

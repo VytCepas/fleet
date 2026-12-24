@@ -56,6 +56,10 @@ _SKIP_SUFFIXES = {".pyc", ".png", ".svg", ".ico", ".lock"}
 # held by `just docs-check`, so rewording a line is an edit the gate refuses. Nothing else may name it.
 _VENDORED_PREFIX = "vendor/naming/"
 
+# The scaffolder's upgrade record: the text of every file it last rendered, that package included.
+# Generated from a public template, and each rendered file is scanned itself, so nothing hides here.
+_UPGRADE_RECORDS = (".agents/.upgrade-base.json", ".claude/.upgrade-base.json")
+
 
 def _shipped() -> set[str]:
     """Every path `pyproject.toml` puts in the wheel, relative to the repo root."""
@@ -99,7 +103,11 @@ def _is_exempt(path: Path) -> bool:
 
 
 def _is_vendored(path: Path) -> bool:
-    return any(path.is_relative_to(base / _VENDORED_PREFIX) for base in {_REPO_ROOT, _top()})
+    return any(
+        path.is_relative_to(base / _VENDORED_PREFIX)
+        or path in {base / record for record in _UPGRADE_RECORDS}
+        for base in {_REPO_ROOT, _top()}
+    )
 
 
 def _scanned_files() -> list[Path]:

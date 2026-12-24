@@ -1,10 +1,8 @@
-# naming-exemptions.tsv — the names in this repo the box's naming lint does not judge, and why.
-#
-# Rows are appended to the standard's exemptions.tsv by gates/naming-check.sh; same columns,
-# same kinds (tool-required, world-name, legacy). A legacy row expires on remove_by and the list only shrinks.
-#
-# COLUMNS  id <TAB> rule <TAB> subject <TAB> kind <TAB> remove_by <TAB> reason
+# naming-exemptions.tsv: this repo's own exemptions, appended to the vendored registry before the lint runs (the vendored
+# registry is a byte-copy of the standard and is never edited here). Columns: id, rule, subject, kind, remove_by, reason.
 id	rule	subject	kind	remove_by	reason
+gate-0001	name.extension	gates/toolchain.baseline	tool-required	-	gates/toolchain-check.sh reads this file by name
+gate-0002	name.extension	gates/doc.baseline	tool-required	-	gates/doc-check.sh reads this file by name
 fleet-0001	*	.agents/	tool-required	-	project-init, the scaffolder, writes and upgrades .agents/ and records its names in .agents/.upgrade-base.json
 fleet-0002	*	.claude/	tool-required	-	Claude Code reads .claude/ by name; it is project-init's generated copy of .agents/
 fleet-0003	name.separator	.github/pull_request_template.md	tool-required	-	GitHub reads pull_request_template.md by that exact name
@@ -23,3 +21,4 @@ fleet-0015	name.word-unregistered	src/projects_orchestrator/testfleet.py	legacy	
 fleet-0016	name.word-unregistered	src/projects_orchestrator/urlguard.py	legacy	2026-12-28	module renamed with the module wave (src/fleet/admission/); imported by the cloud and status adapters
 fleet-0017	name.word-unregistered	tests/access/adapter/test_urlguard.py	legacy	2026-12-28	mirrors src/projects_orchestrator/urlguard.py (fleet-0016); renamed with it
 fleet-0018	name.word-unregistered	tests/agent/fleet/test_procs.py	legacy	2026-12-28	mirrors src/projects_orchestrator/procs.py (fleet-0014); renamed with it
+fleet-0019	name.extension	gates/naming.baseline	tool-required	-	the naming gate reads gates/naming.baseline by name, the file every project-init scaffold ships

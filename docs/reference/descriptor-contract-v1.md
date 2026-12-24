@@ -19,7 +19,7 @@ the `Contract` column of `projects-orchestrator status`.
 
 > Scope: the orchestrator only ever *reads* these files. It never writes the
 > contract, and it degrades (never raises) when any surface is missing or
-> malformed — see [ADR-003](../../.claude/docs/adr/adr-003-fleet-engine.md).
+> malformed — see [ADR-003](../../.agents/docs/decisions/adr-003-fleet-engine.md).
 
 > **Layout (PI-627).** A current project-init scaffold keeps its canonical tree
 > under **`.agents/`**, not `.claude/`. The paths below are written `.claude/…`
@@ -114,7 +114,7 @@ type: user | feedback | project | reference
 <markdown body>
 ```
 
-- Index/schema files (`MEMORY.md`, `SCHEMA.md`, `README.md`) are treated as the
+- Index/schema files (`MEMORY.md`, `schema.md` (or `SCHEMA.md`), `README.md`) are treated as the
   index, not as facts.
 - `name` falls back to the file stem, `description` to empty, `type` to
   `unknown` when frontmatter is absent — malformed files degrade to untyped
