@@ -517,8 +517,9 @@ def test_upgrade_plan_reports_the_plugin_against_upstream_main(
     assert main(["upgrade-plan", "--root", str(fleet_dir)]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert lines == [
-        "alpha: ok (scaffold 1.2.2, drift -, PRs ?, plugin 0.9.20 ok)",
-        "beta: ok (scaffold 1.2.2, drift -, PRs ?, plugin 0.9.16 → 0.9.20 behind)",
+        "alpha: ok (scaffold 1.2.2, drift -, PRs ?, plugin 0.9.20 ok, templates unknown)",
+        "beta: ok (scaffold 1.2.2, drift -, PRs ?, plugin 0.9.16 → 0.9.20 behind, "
+        "templates unknown)",
     ]
 
 
@@ -1199,3 +1200,21 @@ def test_linux_and_darwin_are_not_refused(system: str, monkeypatch) -> None:
     """Supported platforms reach the normal command path."""
     monkeypatch.setattr("platform.system", lambda: system)
     assert main([]) == 0
+
+
+def test_upgrade_plan_of_one_project_says_its_templates_differ_from_the_fleet(
+    fleet_dir: Path, capsys, monkeypatch
+) -> None:
+    for name, digest in (("alpha", "aaaaaaaaaaaa"), ("beta", "bbbbbbbbbbbb")):
+        make_project(
+            fleet_dir,
+            name,
+            config_text=(
+                f"project:\n  name: {name}\n  project_init_version: 1.2.2\n"
+                f'  project_init_digest: "{digest}"\n'
+            ),
+        )
+    monkeypatch.setattr(cli, "latest_upstream_version", lambda _cwd: (1, 2, 2))
+    monkeypatch.setattr(cli, "latest_plugin_version", lambda _cwd: None)
+    main(["upgrade-plan", "alpha", "--root", str(fleet_dir)])
+    assert capsys.readouterr().out.strip().endswith("templates differ from 1 of 1)")

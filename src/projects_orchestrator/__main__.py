@@ -137,7 +137,7 @@ from projects_orchestrator.testfleet import STAMP as FLEET_TEST_STAMP
 from projects_orchestrator.testfleet import exit_code as fleet_test_exit
 from projects_orchestrator.testfleet import render as render_fleet_test
 from projects_orchestrator.testfleet import run_fleet
-from projects_orchestrator.upgrade import UpgradeRow, upgrade_plan
+from projects_orchestrator.upgrade import UpgradeRow, template_cell, upgrade_plan
 
 _log = logging.getLogger(__name__)
 
@@ -531,6 +531,8 @@ def _cmd_drift(args: argparse.Namespace) -> int:
             print(f"  modified: {relpath}")
         for relpath in report.missing:
             print(f"  missing:  {relpath}")
+        for relpath in report.accepted:
+            print(f"  accepted: {relpath}")
     return _unresolved_rc(fleet, rc)
 
 
@@ -761,7 +763,11 @@ def _cmd_upgrade_plan(args: argparse.Namespace) -> int:
         selected = [descriptor]
     latest = latest_upstream_version(Path.cwd())
     rows = upgrade_plan(
-        selected, latest, cache.load_results(), plugin_latest=latest_plugin_version(Path.cwd())
+        selected,
+        latest,
+        cache.load_results(),
+        plugin_latest=latest_plugin_version(Path.cwd()),
+        peers=list(fleet.descriptors),
     )
     applied: dict[str, str] = {}
     if args.apply:
@@ -779,7 +785,7 @@ def _cmd_upgrade_plan(args: argparse.Namespace) -> int:
         line = (
             f"{row.project}: {row.status} "
             f"(scaffold {row.scaffold_version}, drift {row.drift}, PRs {row.open_prs}, "
-            f"{_plugin_cell(row)})"
+            f"{_plugin_cell(row)}, {template_cell(row)})"
         )
         if row.reason:
             line += f" — {row.reason}"

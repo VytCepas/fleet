@@ -265,6 +265,13 @@ def test_vendored_schema_declares_the_ci_surface() -> None:
     assert {"status_url", "status_field"} <= set(schema["properties"]["ci"]["properties"])
 
 
+def test_vendored_schema_declares_the_scope_marker_and_the_template_digest() -> None:
+    """#179: both are producer fields the reader acts on, so the vendored copy must carry them."""
+    properties = json.loads(_DESCRIPTOR_SCHEMA.read_text(encoding="utf-8"))["properties"]
+    assert properties["scope"]["enum"] == ["project", "user"]
+    assert properties["project"]["properties"]["project_init_digest"] == {"type": "string"}
+
+
 def test_reader_ladder_is_the_vendored_schemas_ladder() -> None:
     """#257: `STACK_TIERS` is a copy of the producer's stack→tier table, so pin it.
 

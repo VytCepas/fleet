@@ -42,6 +42,29 @@ orchestrator consumes.
 
 ## New surfaces
 
+### `drift.accepted`
+
+Written by the repo's owner, not by the scaffold: the local edits to manifest
+files that are meant to stay, each with the SHA-256 of the accepted content
+(`shasum -a 256 <file>`). Put the block above the `# --- scaffold record` line:
+`upgrade` rewrites everything from that line to the end of the file, so a block
+below it is lost.
+
+```yaml
+drift:
+  accepted:
+    .gitleaks.toml: "<sha256>"
+```
+
+Consumed by `drift.compute_drift`: a matching file is listed as `accepted` and
+is not drift. Until the next `upgrade`, any other content is drift again and an
+accepted file that is deleted is `missing`. An `upgrade` drops an edited file from
+the manifest, and from then on drift does not look at it. A block that is not a
+path → hash mapping accepts nothing.
+
+`project-init upgrade --adopt-manifest` is the other route: it records the current
+content as the manifest's own, and the file is then `clean`, not `accepted`.
+
 ### `tooling.run_command`
 
 Already representable in v1 (any `<task>_command` is read); v2 makes it a

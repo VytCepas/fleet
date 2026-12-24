@@ -3,7 +3,9 @@
 project-init records a ``scaffold.manifest`` (file → SHA-256) in every
 child's ``.claude/config.yaml``. Comparing the working tree against those
 hashes answers "has this project locally diverged from its scaffold?"
-offline and without project-init installed. Hook health answers "are the
+offline and without project-init installed. An owner who means to keep an edit
+records that content's hash under ``drift.accepted`` (path → SHA-256); the file
+is then reported apart, until it changes again (#352). Hook health answers "are the
 repo's git hooks actually active in this clone?" — enforcement that exists
 only in ``.github/hooks/`` but not ``.git/hooks/`` is enforcement that
 never runs. Both never raise.
@@ -35,6 +37,8 @@ class DriftReport:
         project: Project name.
         status: ``clean`` | ``drift`` | ``no-manifest``.
         modified: Scaffolded files whose content hash changed.
+        accepted: Changed files whose current content the repo has accepted;
+            they are not drift.
         missing: Scaffolded files that no longer exist.
         total: Number of files the manifest covers.
     """
@@ -44,6 +48,7 @@ class DriftReport:
     modified: tuple[str, ...] = ()
     missing: tuple[str, ...] = ()
     total: int = 0
+    accepted: tuple[str, ...] = ()
 
     @property
     def summary(self) -> str:
@@ -54,20 +59,23 @@ class DriftReport:
         return "none" if changed == 0 else f"{changed} file{'s' if changed != 1 else ''}"
 
 
-def _load_manifest(config_path: Path) -> dict[str, str]:
-    """Read ``scaffold.manifest`` from the project config; empty on failure."""
+def _load_block(config_path: Path, block: str, key: str) -> dict[str, str]:
+    """Read the string mapping ``<block>.<key>`` from the project config; empty on failure."""
     try:
         raw = yaml.safe_load(config_path.read_text(encoding="utf-8", errors="replace"))
     except (OSError, yaml.YAMLError) as exc:
-        _log.debug("cannot read the scaffold manifest in %s: %r", config_path, exc)
+        _log.debug("cannot read the %s %s in %s: %r", block, key, config_path, exc)
         return {}
-    if not isinstance(raw, dict):
+    outer = raw.get(block) if isinstance(raw, dict) else None
+    mapping = outer.get(key) if isinstance(outer, dict) else None
+    if not isinstance(mapping, dict):
         return {}
-    scaffold = raw.get("scaffold")
-    manifest = scaffold.get("manifest") if isinstance(scaffold, dict) else None
-    if not isinstance(manifest, dict):
-        return {}
-    return {str(k): str(v) for k, v in manifest.items()}
+    return {str(k): str(v) for k, v in mapping.items()}
+
+
+def _load_manifest(config_path: Path) -> dict[str, str]:
+    """Read ``scaffold.manifest`` from the project config; empty on failure."""
+    return _load_block(config_path, "scaffold", "manifest")
 
 
 def _sha256(path: Path) -> str | None:
@@ -95,8 +103,10 @@ def compute_drift(descriptor: ProjectDescriptor) -> DriftReport:
     if not manifest:
         return DriftReport(project=descriptor.name, status="no-manifest")
 
+    allowed = _load_block(descriptor.config_path, "drift", "accepted")
     modified: list[str] = []
     missing: list[str] = []
+    accepted: list[str] = []
     for relpath, expected in sorted(manifest.items()):
         target = descriptor.path / relpath
         if not target.is_file():
@@ -106,8 +116,10 @@ def compute_drift(descriptor: ProjectDescriptor) -> DriftReport:
         # A tracked file we cannot hash (too large or unreadable) cannot match
         # the recorded SHA-256 of a scaffold file — treat it as drifted rather
         # than silently "clean", which would hide a real divergence.
-        if actual != expected.lower():
-            modified.append(relpath)
+        if actual == expected.lower():
+            continue
+        kept = actual is not None and actual == allowed.get(relpath, "").lower()
+        (accepted if kept else modified).append(relpath)
 
     status = "clean" if not modified and not missing else "drift"
     return DriftReport(
@@ -116,6 +128,7 @@ def compute_drift(descriptor: ProjectDescriptor) -> DriftReport:
         modified=tuple(modified),
         missing=tuple(missing),
         total=len(manifest),
+        accepted=tuple(accepted),
     )
 
 

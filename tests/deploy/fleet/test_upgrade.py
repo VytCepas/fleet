@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from conftest import make_project
 
 from projects_orchestrator.checks import CheckResult
@@ -117,3 +118,69 @@ def test_a_project_recording_no_plugin_version_is_unknown(fleet_dir: Path) -> No
     assert descriptor is not None
     row = build_row(descriptor, None, plugin_latest=(0, 9, 20))
     assert (row.plugin_version, row.plugin_status) == ("-", "unknown")
+
+
+# --- the template digest: same version, different templates (yard#995) ----------------
+
+
+def _digest_project(fleet_dir: Path, name: str, digest: str | None, version: str = "1.2.2"):
+    line = f'  project_init_digest: "{digest}"\n' if digest is not None else ""
+    config = f"project:\n  name: {name}\n  project_init_version: {version}\n{line}"
+    return load_descriptor(make_project(fleet_dir, name, config_text=config))
+
+
+def _templates(rows) -> list[tuple[str, int, int]]:
+    return [(r.template_status, r.template_differing, r.template_compared) for r in rows]
+
+
+def test_repos_on_one_version_with_different_digests_read_differs(fleet_dir: Path) -> None:
+    fleet = [
+        _digest_project(fleet_dir, "alpha", "aaaaaaaaaaaa"),
+        _digest_project(fleet_dir, "beta", "aaaaaaaaaaaa"),
+        _digest_project(fleet_dir, "gamma", "bbbbbbbbbbbb"),
+    ]
+    rows = upgrade_plan(fleet, (1, 2, 2))
+    assert _templates(rows) == [("differs", 1, 2), ("differs", 1, 2), ("differs", 2, 2)]
+    assert rows[0].template_digest == "aaaaaaaaaaaa"
+
+
+def test_repos_with_one_digest_read_same(fleet_dir: Path) -> None:
+    fleet = [_digest_project(fleet_dir, name, "aaaaaaaaaaaa") for name in ("alpha", "beta")]
+    assert _templates(upgrade_plan(fleet, (1, 2, 2))) == [("same", 0, 1), ("same", 0, 1)]
+
+
+@pytest.mark.parametrize("missing", [None, ""], ids=["no-line", "empty"])
+def test_a_repo_without_a_digest_is_unknown(fleet_dir: Path, missing: str | None) -> None:
+    fleet = [
+        _digest_project(fleet_dir, "alpha", missing),
+        _digest_project(fleet_dir, "beta", "aaaaaaaaaaaa"),
+        _digest_project(fleet_dir, "gamma", "aaaaaaaaaaaa"),
+    ]
+    row = upgrade_plan(fleet, (1, 2, 2))[0]
+    assert (row.template_digest, row.template_status, row.template_compared) == ("-", "unknown", 0)
+
+
+def test_a_digest_with_no_peer_on_its_version_is_unknown(fleet_dir: Path) -> None:
+    fleet = [
+        _digest_project(fleet_dir, "alpha", "aaaaaaaaaaaa"),
+        _digest_project(fleet_dir, "beta", "aaaaaaaaaaaa", version="1.2.1"),
+    ]
+    assert _templates(upgrade_plan(fleet, (1, 2, 2))) == [("unknown", 0, 0)] * 2
+
+
+def test_one_selected_project_is_still_compared_with_the_whole_fleet(fleet_dir: Path) -> None:
+    alpha = _digest_project(fleet_dir, "alpha", "aaaaaaaaaaaa")
+    beta = _digest_project(fleet_dir, "beta", "bbbbbbbbbbbb")
+    assert _templates(upgrade_plan([alpha], (1, 2, 2), peers=[alpha, beta])) == [("differs", 1, 1)]
+
+
+def test_the_scaffold_record_wins_over_the_visible_digest(fleet_dir: Path) -> None:
+    project = make_project(
+        fleet_dir,
+        "alpha",
+        config_text=(
+            'project:\n  name: alpha\n  project_init_digest: "aaaaaaaaaaaa"\n'
+            'scaffold:\n  variables: {"project_init_digest": "bbbbbbbbbbbb"}\n'
+        ),
+    )
+    assert load_descriptor(project).project_init_digest == "bbbbbbbbbbbb"

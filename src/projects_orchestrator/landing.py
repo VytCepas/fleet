@@ -151,19 +151,21 @@ _NAMED_HOST = r"[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?"
 _HOST = rf"(?:\[[0-9A-Fa-f:.]+\]|{_NAMED_HOST})"
 _SCHEME_URL = re.compile(
     rf"(?P<scheme>[A-Za-z][A-Za-z0-9+.-]*)://(?:[^@/]+@)?"
-    rf"(?P<host>{_HOST})(?P<port>:[0-9]{{1,5}})?/(?P<path>.+)\Z"
+    rf"(?P<host>{_HOST})\.?(?P<port>:[0-9]{{1,5}})?/(?P<path>.+)\Z"
 )
 #: The only schemes whose port is the port ``gh`` should dial. `--repo
 #: host:2222/owner/name` makes gh request `https://host:2222/api/graphql`, so
 #: carrying an `ssh://…:2222` transport port into the answer points every write
 #: at the SSH daemon (Codex on #296 — and at a test case of mine that blessed it).
 _API_SCHEMES = frozenset({"http", "https"})
+#: Schemes git hands to ``ssh``, whose config may make the written host an alias.
+_SSH_SCHEMES = frozenset({"ssh", "git+ssh", "ssh+git"})
 #: scp-style takes no port — `git@host:8443/owner` means the PATH `8443/owner`.
 #: The path's leading `[^/]` is what keeps the two patterns order-independent: it
 #: is the reason `ssh://git@host/owner/name` cannot also parse as scp with the
 #: authority `ssh` and the path `//git@host/…`. Swapping the two is therefore an
 #: equivalent mutant, and only while that character stays.
-_SCP_URL = re.compile(rf"(?:[^@/:]+@)?(?P<authority>{_HOST}):(?P<path>[^/].*)\Z")
+_SCP_URL = re.compile(rf"(?:[^@/:]+@)?(?P<authority>{_HOST})\.?:(?P<path>[^/].*)\Z")
 
 #: ``owner/name``, in the character set GitHub allows for each, so nothing parsed
 #: out of a remote can be read by ``gh`` as a flag or a path.
@@ -172,16 +174,38 @@ _OWNER_NAME = re.compile(
 )
 
 
-def _authority_and_path(url: str) -> tuple[str, str]:
-    """The host ``gh`` should be given and the path after it; ``("", "")`` for neither shape."""
+def _authority_and_path(url: str) -> tuple[str, str, bool]:
+    """The host ``gh`` should be given, the path after it, and whether git dials it with ssh.
+
+    ``("", "", False)`` for neither shape.
+    """
     with_scheme = _SCHEME_URL.match(url)
     if with_scheme:
-        port = with_scheme["port"] or ""
-        if with_scheme["scheme"].lower() not in _API_SCHEMES:
-            port = ""
-        return with_scheme["host"] + port, with_scheme["path"]
+        scheme = with_scheme["scheme"].lower()
+        port = (with_scheme["port"] or "") if scheme in _API_SCHEMES else ""
+        return with_scheme["host"] + port, with_scheme["path"], scheme in _SSH_SCHEMES
     scp = _SCP_URL.match(url)
-    return (scp["authority"], scp["path"]) if scp else ("", "")
+    return (scp["authority"], scp["path"], True) if scp else ("", "", False)
+
+
+def _ssh_hostname(host: str, repo: Path) -> str:
+    """The host ``ssh`` would dial for ``host``, so an ``~/.ssh/config`` alias resolves.
+
+    ``gh`` does this only when it picks the repository itself: ``--repo work/o/n`` dials a
+    host called ``work`` (#300). The written name stands when ssh gives no usable answer,
+    and when it is a dotted host that ssh only dials elsewhere: gh needs the forge's own name.
+    """
+    if not re.fullmatch(_NAMED_HOST, host):
+        return host
+    config = _run_argv(["ssh", "-G", host], cwd=repo)
+    lines = config.stdout.splitlines() if config.ok else []
+    resolved = next((ln.split()[1] for ln in lines if ln.startswith("hostname ")), "")
+    # `ssh.github.com` is GitHub's SSH-over-443 name.
+    if resolved.lower() in ("github.com", "ssh.github.com"):
+        return "github.com"
+    if "." in host or not re.fullmatch(_NAMED_HOST, resolved):
+        return host
+    return resolved
 
 
 def origin_repo(repo: Path) -> str:
@@ -216,10 +240,12 @@ def origin_repo(repo: Path) -> str:
             "cannot read origin in %s: %s", repo, _why(remote, "git remote get-url failed")
         )
         return ""
-    authority, path = _authority_and_path(remote.stdout.strip())
+    authority, path, over_ssh = _authority_and_path(remote.stdout.strip())
     owner_name = _OWNER_NAME.match(path)
     if not (authority and owner_name):
         return ""
+    if over_ssh:
+        authority = _ssh_hostname(authority, repo)
     return f"{authority}/{owner_name['owner']}/{owner_name['name']}"
 
 

@@ -85,6 +85,18 @@ version's only source. `tests/test_version.py` fails when they disagree.
   the answer, so GHE.com and GHES children keep working (project-init ADR-013),
   and an `origin` that `gh` cannot be pointed at is refused rather than left to
   `gh`'s own resolution (#286).
+- An `origin` written with an SSH config alias (`git@work:owner/name`) resolves to
+  the host `ssh` would dial, and a rooted host name (`github.com.`) is read without
+  its dot instead of refusing every write (#300).
+- The vendored descriptor schema is Yard's current one again: it declares the
+  `scope` marker and `project.project_init_digest` (#179).
+- `upgrade-plan` no longer lets two repos on one version with different templates
+  look alike: it reads `project_init_digest` and reports how many same-version repos
+  it differs from, or `templates unknown` when there is nothing to compare.
+- `drift` stops counting a local edit the repo has accepted. Record the file and
+  its `shasum -a 256` under `drift.accepted` in `.agents/config.yaml`, above the
+  scaffold record; it is listed as `accepted`, and a further change to it is drift
+  again until the next `upgrade` drops the file from the manifest (#352).
 
 ## [0.3.0] - 2026-09-19
 

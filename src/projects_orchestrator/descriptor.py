@@ -255,6 +255,9 @@ class ProjectDescriptor:
         project_init_plugin_version: The project-init plugin payload version
             the last upgrade installed (#212): the scaffold record's copy when
             present, else the visible ``project:`` field; ``unknown`` when absent.
+        project_init_digest: Content digest of the templates the scaffold was
+            delivered from (yard#995): it moves when they do, released or not.
+            Empty when the project records none.
         memory_tier: Memory tier (0 auto … 3 obsidian-graphify-rag), derived
             from ``memory_stack`` when the stack is on the ladder — a declared
             tier that disagrees is reported in ``warnings``, never obeyed (#257).
@@ -309,6 +312,7 @@ class ProjectDescriptor:
     contract_version: int = 0
     project_init_version: str = "unknown"
     project_init_plugin_version: str = "unknown"
+    project_init_digest: str = ""
     memory_tier: int = 0
     memory_stack: str = "unknown"
     memory_path: Path | None = None
@@ -508,6 +512,18 @@ def _plugin_version(raw: dict[str, Any], project: dict[str, Any]) -> str:
     if isinstance(recorded, str) and recorded.strip():
         return recorded.strip()
     return str(project.get("project_init_plugin_version") or "unknown")
+
+
+def _digest(raw: dict[str, Any], project: dict[str, Any]) -> str:
+    """The template digest, the scaffold record first as for the plugin version; ``""`` if none.
+
+    Only a string counts: an unquoted all-digit digest would have been re-read as a number.
+    """
+    variables = _as_mapping(_as_mapping(raw.get("scaffold")).get("variables"))
+    for value in (variables.get("project_init_digest"), project.get("project_init_digest")):
+        if isinstance(value, str) and value.strip():
+            return _printable(value.strip())
+    return ""
 
 
 def _extract_heal_mode(raw: dict[str, Any], warnings: list[str]) -> str:
@@ -827,6 +843,7 @@ def parse_config(text: str, project_dir: Path, config_root: str = ".claude") -> 
         contract_version=contract_version,
         project_init_version=str(project.get("project_init_version") or "unknown"),
         project_init_plugin_version=_plugin_version(raw, project),
+        project_init_digest=_digest(raw, project),
         memory_tier=memory_tier,
         memory_stack=memory_stack,
         memory_path=memory_path,
