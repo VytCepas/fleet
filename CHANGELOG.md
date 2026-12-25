@@ -10,6 +10,21 @@ version's only source. `tests/test_version.py` fails when they disagree.
 
 ## [Unreleased]
 
+### Changed
+
+- `memory` prints one row per note (path, title, best line), ten by default
+  (`--limit N`, 0 for all); `--json` still gives every hit, or one per note with
+  `--limit`, and adds `total_notes`.
+- Discovery warnings are one summary line except in `doctor`, `projects`,
+  `audit` without a project, `--verbose` and an empty fleet.
+- `status <project>` also shows the path, the test command and open issues.
+- This repository's descriptor is named `fleet`; `projects-orchestrator` still
+  finds it for one version, `project` in the JSON says `fleet`, checks cached under the
+  old name are run anew, and any project answers to its folder name.
+- `audit --json` and `watch --json` have v1 schemas; the snapshot schema allows
+  `null` git fields for a folder that is no repository.
+- Upstream is fetched from `VytCepas/yard`.
+
 ### Added
 
 - **The audit holds a project's justfile to the task verbs its repo-kind requires** (category

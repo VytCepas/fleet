@@ -99,8 +99,11 @@ from projects_orchestrator.history import record as history_record
 from projects_orchestrator.host import host_health
 from projects_orchestrator.html import render_html
 from projects_orchestrator.memory import (
+    best_per_note,
+    clip_line,
     load_memory,
     load_memory_sources,
+    memory_source_label,
     retrieval_mode,
     search_memory,
 )
@@ -169,8 +172,25 @@ def _fleet_config(args: argparse.Namespace) -> FleetConfig:
     return config
 
 
+def _print_warnings(args: argparse.Namespace, fleet: Fleet) -> None:
+    """Print discovery warnings: in full where they are the answer, else counted."""
+    command = getattr(args, "command", "")
+    full = (
+        command in ("projects", "doctor")
+        or (command == "audit" and not args.project)
+        or _verbose(args)
+        or not fleet.descriptors
+    )
+    if full:
+        for warning in fleet.warnings:
+            print(f"warning: {warning}", file=sys.stderr)
+    elif fleet.warnings:
+        count = len(fleet.warnings)
+        print(f"warning: {count} discovery warning(s); --verbose shows them", file=sys.stderr)
+
+
 def _discover(args: argparse.Namespace) -> Fleet:
-    """Discover the fleet, surfacing warnings on stderr.
+    """Discover the fleet, surfacing warnings on stderr (see :func:`_print_warnings`).
 
     An empty result says WHERE IT LOOKED (#204). Every command but `watch`
     reports an unresolved fleet as "no projects discovered" and exit 0 — and
@@ -188,8 +208,7 @@ def _discover(args: argparse.Namespace) -> Fleet:
     reporting commands in one at a time, which is its own change.
     """
     fleet = discover(_fleet_config(args))
-    for warning in fleet.warnings:
-        print(f"warning: {warning}", file=sys.stderr)
+    _print_warnings(args, fleet)
     if not fleet.descriptors:
         config = fleet.config
         if config.source is not None:
@@ -291,9 +310,15 @@ def _cmd_status(args: argparse.Namespace) -> int:
         # goes to stderr so the JSON document on stdout stays exactly the
         # array/object its consumers parse.
         _print_watch_state()
+        test_command = descriptor.tooling.get("test") or None
         if args.json:
-            return _emit_json(asdict(status))
+            # open_issues: null means not read; nothing caches the count today.
+            extra = {"path": descriptor.path, "test_command": test_command, "open_issues": None}
+            return _emit_json({**asdict(status), **extra})
         print(f"{status.project}: {status.health} on {status.branch or '?'}")
+        print(f"  path: {descriptor.path}")
+        print(f"  test: {test_command or 'not declared'}")
+        print("  open issues: not read")
         return 0
     snapshots = fleet_snapshots(fleet)
     selected = _select(args, snapshots)
@@ -468,13 +493,22 @@ def _cmd_memory(args: argparse.Namespace) -> int:
         )
         for warning in source.warnings:
             print(f"warning: {warning}", file=sys.stderr)
-    hits = search_memory(memories + sources, " ".join(args.query))
+    query = " ".join(args.query)
+    hits = search_memory(memories + sources, query)
+    notes = best_per_note(hits, query)
     if args.json:
-        return _emit_json([asdict(h) for h in hits])
-    for hit in hits:
-        location = f"{hit.file.project}/{hit.file.path.name}:{hit.line_number}"
-        print(f"{location} [{hit.file.type}] {hit.file.name} — {hit.line}")
-    if not hits:
+        # Without --limit a reader of the JSON gets every hit, as before.
+        rows = hits if args.limit is None else notes[: args.limit or None]
+        return _emit_json([{**asdict(h), "total_notes": len(notes)} for h in rows])
+    shown = notes[: 10 if args.limit is None else args.limit or None]
+    for hit in shown:
+        # memory_source_label: the path with the home directory written as ~.
+        location = f"{memory_source_label(hit.file.path)}:{hit.line_number}"
+        line = clip_line(hit.line, query)
+        print(f"{location} [{hit.file.type}] {hit.file.name} — {line}")
+    if len(notes) > len(shown):
+        print(f"{len(notes) - len(shown)} more notes matched (--limit 0 shows all)")
+    if not notes:
         print("no matches")
     return 0
 
@@ -1147,8 +1181,7 @@ def _campaign_fleet(args: argparse.Namespace, camp: campaign.Campaign) -> Fleet:
     if camp.policy.include_plain_repos:
         config = replace(config, include_plain_repos=True)
     fleet = discover(config)
-    for warning in fleet.warnings:
-        print(f"warning: {warning}", file=sys.stderr)
+    _print_warnings(args, fleet)
     return fleet
 
 
@@ -1767,6 +1800,22 @@ def _top_level_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _row_limit(value: str) -> int:
+    """A ``--limit``: zero (all) or a positive count."""
+    number = int(value)
+    if number < 0:
+        raise argparse.ArgumentTypeError("must be 0 or more")
+    return number
+
+
+def _add_memory_arguments(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """The ``memory`` subcommand's arguments."""
+    sub.choices["memory"].add_argument("query", nargs="+", help="text to search for")
+    sub.choices["memory"].add_argument(
+        "--limit", type=_row_limit, help="notes to show (default 10, 0 = all; --json: every hit)"
+    )
+
+
 def _build_parser() -> argparse.ArgumentParser:
     """Build the CLI parser with all subcommands."""
     parser = _top_level_parser()
@@ -1985,7 +2034,7 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="skip gates whose last cached pass is at the current clean HEAD",
     )
-    sub.choices["memory"].add_argument("query", nargs="+", help="text to search for")
+    _add_memory_arguments(sub)
     _add_serve_arguments(sub)
     return parser
 

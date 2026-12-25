@@ -184,7 +184,7 @@ def test_latest_plugin_version_reads_the_default_branch_manifest(tmp_path: Path)
     assert latest_plugin_version(tmp_path, run=manifest_runner) == (0, 9, 20)
     # No ref: the default branch, which is what `claude plugin install` installs.
     [command] = seen
-    assert f"repos/VytCepas/project-init/contents/{PLUGIN_MANIFEST}" in command
+    assert f"repos/VytCepas/yard/contents/{PLUGIN_MANIFEST}" in command
     assert "?ref=" not in command
 
 

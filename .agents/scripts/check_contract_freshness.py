@@ -62,7 +62,7 @@ _GH_LATEST_RELEASE = [
     "release",
     "view",
     "--repo",
-    "VytCepas/project-init",
+    "VytCepas/yard",
     "--json",
     "tagName",
     "-q",

@@ -570,7 +570,12 @@ def search_memory(memories: list[ProjectMemory], query: str) -> list[MemoryHit]:
     if not terms:
         return []
 
-    files = [memory_file for memory in memories for memory_file in memory.files]
+    # A folder linked under two paths is read twice; the first reading is the note.
+    unique: dict[tuple[Path, str], MemoryFile] = {}
+    for memory in memories:
+        for memory_file in memory.files:
+            unique.setdefault((_resolved(memory_file.path), memory_file.name), memory_file)
+    files = list(unique.values())
     hits: list[MemoryHit] = []
     for memory_file, (score, matched) in zip(files, _bm25_scores(files, terms), strict=True):
         if matched:
@@ -586,3 +591,42 @@ def search_memory(memories: list[ProjectMemory], query: str) -> list[MemoryHit]:
         )
     )
     return hits
+
+
+#: Width of the one line a note's row shows.
+LINE_WIDTH = 160
+
+
+def best_per_note(hits: list[MemoryHit], query: str) -> list[MemoryHit]:
+    """One hit per note, in the order :func:`search_memory` ranked the notes (pure).
+
+    A note's best line holds the most distinct terms; on a tie the earliest wins,
+    so the description (line 0) comes before the body.
+    """
+    terms = _query_terms(query)
+
+    def quality(hit: MemoryHit) -> tuple[bool, int]:
+        lowered = hit.line.lower()
+        return bool(lowered), sum(1 for term in terms if term in lowered)
+
+    notes: dict[tuple[str, Path, str], list[MemoryHit]] = {}
+    for hit in hits:
+        notes.setdefault((hit.file.project, hit.file.path, hit.file.name), []).append(hit)
+    # max() keeps the first of equals, and a note's hits arrive in line order.
+    return [max(lines, key=quality) for lines in notes.values()]
+
+
+def clip_line(line: str, query: str, width: int = LINE_WIDTH) -> str:
+    """``line`` on one row, at most ``width`` characters around its first match (pure)."""
+    text = " ".join(line.split())
+    if len(text) <= width:
+        return text
+    lowered = text.lower()
+    found = [at for at in (lowered.find(term) for term in _query_terms(query)) if at >= 0]
+    start = max(0, min(min(found, default=0) - width // 4, len(text) - width))
+    cut = text[start : start + width]
+    if start:
+        cut = "…" + cut[1:]
+    if start + width < len(text):
+        cut = cut[:-1] + "…"
+    return cut

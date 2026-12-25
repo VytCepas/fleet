@@ -40,6 +40,8 @@ CONSUMED = {
     "snapshot": ("snapshot.v1.schema.json", "snapshot-v1.json"),
     "events": ("events.v1.schema.json", "events-v1.json"),
     "audit-digest": ("audit-digest.v1.schema.json", "audit-digest-v1.json"),
+    "audit": ("audit.v1.schema.json", "audit-v1.json"),
+    "watch": ("watch.v1.schema.json", "watch-v1.json"),
 }
 
 
@@ -161,6 +163,40 @@ def test_audit_digest_output_carries_the_schema_version(fleet_dir: Path, capsys)
     # carry an in-band version additively. See digest.DIGEST_SCHEMA_VERSION.
     payload = _emit(["audit", "--root", str(_fleet(fleet_dir)), "--json", "--digest"], capsys)
     assert payload["schema_version"] == 1
+
+
+def test_snapshot_output_validates_a_governed_folder_that_is_no_git_repo(
+    fleet_dir: Path, capsys
+) -> None:
+    make_project(fleet_dir, "loose")
+    payload = _emit(["snapshot", "--root", str(fleet_dir), "--json"], capsys)
+    assert payload[0]["status"]["branch"] is None
+    assert _validator("snapshot.v1.schema.json").validate(payload) is None
+
+
+def test_audit_output_validates(fleet_dir: Path, capsys) -> None:
+    payload = _emit(["audit", "--root", str(_fleet(fleet_dir)), "--json"], capsys)
+    assert payload[0]["findings"]
+    assert _validator("audit.v1.schema.json").validate(payload) is None
+
+
+def test_watch_output_validates(fleet_dir: Path, capsys) -> None:
+    git_init(make_project(fleet_dir, "red", tooling={"lint": "false"}))
+    payload = _emit(["watch", "--root", str(fleet_dir), "--json"], capsys)
+    assert payload["checks"] and payload["alerts"]
+    assert _validator("watch.v1.schema.json").validate(payload) is None
+
+
+@pytest.mark.parametrize(
+    ("verb", "path"), [("audit", (0, "findings", 0, "severity")), ("watch", ("alerts", 0, "level"))]
+)
+def test_an_unknown_level_is_refused(verb: str, path: tuple[Any, ...]) -> None:
+    payload = copy.deepcopy(_fixture(f"{verb}-v1.json"))
+    node = payload
+    for key in path[:-1]:
+        node = node[key]
+    node[path[-1]] = "probably-fine"
+    assert not _validator(f"{verb}.v1.schema.json").is_valid(payload)
 
 
 # --- The negative cases: plausible-but-wrong payloads must be REFUSED ---

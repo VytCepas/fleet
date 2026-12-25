@@ -1,6 +1,6 @@
 # `--json` output schemas — the fleet → ambient-layer seam
 
-These freeze the three `--json` payloads that **the ambient layer consumes**,
+These freeze the five `--json` payloads that **the ambient layer consumes**,
 per its orchestrator-json contract. Before they existed the seam had no schema, no
 fixture and no producer-side validation, while the consumer side ran **live on a
 5-minute launchd timer** — so a field rename here broke a different repo at
@@ -11,6 +11,12 @@ runtime, with nothing in this repo going red (#219).
 | `snapshot --json` | `snapshot.v1.schema.json` | `fixtures/check/json-seam/snapshot-v1.json` | **bare array** |
 | `events --json` | `events.v1.schema.json` | `fixtures/check/json-seam/events-v1.json` | **bare array** |
 | `audit --json --digest` | `audit-digest.v1.schema.json` | `fixtures/check/json-seam/audit-digest-v1.json` | **object** |
+| `audit --json` | `audit.v1.schema.json` | `fixtures/check/json-seam/audit-v1.json` | **bare array** |
+| `watch --json` | `watch.v1.schema.json` | `fixtures/check/json-seam/watch-v1.json` | **object** |
+
+The readers of the last two are the ambient layer's repo audit
+(`audit --json`) and its status line (`watch --json`). Neither carries an in-band version: the
+schema's `x-schema-version` is the version.
 
 Enforced by `tests/check/fleet/test_json_seam.py`, which holds two separate guarantees:
 the **live** output of each verb validates (catches the producer drifting), and
@@ -97,6 +103,6 @@ the envelope landed.
 
 ## What is NOT frozen
 
-Only the three verbs above. The other `--json` outputs on this CLI have no
+Only the payloads above. The other `--json` outputs on this CLI have no
 declared consumer and no schema; adding one is a decision to support it forever,
 so it should follow a consumer, not precede one.

@@ -45,6 +45,10 @@ REGISTRY_FILENAME = "fleet.yaml"
 SCAN_ROOT_ERROR = "cannot scan root "
 
 
+#: Old name → new, so lookups by the old one work for one version; remove in the next.
+_RENAMED = {"projects-orchestrator": "fleet"}
+
+
 @dataclass(frozen=True)
 class FleetConfig:
     """Where to look for projects.
@@ -91,12 +95,18 @@ class Fleet:
     warnings: tuple[str, ...] = ()
 
     def get(self, name: str) -> ProjectDescriptor | None:
-        """Return the project named ``name`` (case-insensitive), if present."""
+        """Return the project named ``name`` (case-insensitive), if present.
+
+        Failing the declared name, the one project whose folder carries it; two
+        such projects are no answer. Never the remote's name: commands act on the result.
+        """
         lowered = name.lower()
         for descriptor in self.descriptors:
             if descriptor.name.lower() == lowered:
                 return descriptor
-        return None
+        lowered = _RENAMED.get(lowered, lowered)
+        matches = [d for d in self.descriptors if lowered in (d.name.lower(), d.path.name.lower())]
+        return matches[0] if len(matches) == 1 else None
 
     @property
     def names(self) -> tuple[str, ...]:

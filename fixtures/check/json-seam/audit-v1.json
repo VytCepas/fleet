@@ -1,0 +1,97 @@
+[
+  {
+    "project": "alpha",
+    "findings": [
+      {
+        "project": "alpha",
+        "category": "config",
+        "severity": "ok",
+        "message": "config.yaml parsed"
+      },
+      {
+        "project": "alpha",
+        "category": "contract",
+        "severity": "ok",
+        "message": "contract v1"
+      },
+      {
+        "project": "alpha",
+        "category": "scaffold",
+        "severity": "ok",
+        "message": "0.5.2"
+      },
+      {
+        "project": "alpha",
+        "category": "manifest",
+        "severity": "warn",
+        "message": "no scaffold.manifest \u2014 drift detection unavailable"
+      },
+      {
+        "project": "alpha",
+        "category": "hooks",
+        "severity": "ok",
+        "message": "no hooks shipped"
+      },
+      {
+        "project": "alpha",
+        "category": "tooling",
+        "severity": "ok",
+        "message": "lint"
+      },
+      {
+        "project": "alpha",
+        "category": "marker",
+        "severity": "ok",
+        "message": "no marker key declared"
+      },
+      {
+        "project": "alpha",
+        "category": "upgrade",
+        "severity": "warn",
+        "message": "no .github/workflows/project-init-upgrade.yml \u2014 upgrade-plan --apply cannot dispatch"
+      },
+      {
+        "project": "alpha",
+        "category": "cloud",
+        "severity": "ok",
+        "message": "library delivery \u2014 no runtime probe expected"
+      },
+      {
+        "project": "alpha",
+        "category": "deploy-workflow",
+        "severity": "ok",
+        "message": "no deploy dispatch expected"
+      },
+      {
+        "project": "alpha",
+        "category": "memory",
+        "severity": "ok",
+        "message": "1 fact file(s), indexed"
+      },
+      {
+        "project": "alpha",
+        "category": "kit",
+        "severity": "ok",
+        "message": "declares no repo-kind: the kit is not judged"
+      },
+      {
+        "project": "alpha",
+        "category": "verbs",
+        "severity": "ok",
+        "message": "check.repo-verbs: declares no repo-kind, the verbs are not judged"
+      },
+      {
+        "project": "alpha",
+        "category": "deps",
+        "severity": "fail",
+        "message": "no dependency updater configured (renovate or dependabot)"
+      },
+      {
+        "project": "alpha",
+        "category": "freshness",
+        "severity": "warn",
+        "message": "never checked"
+      }
+    ]
+  }
+]

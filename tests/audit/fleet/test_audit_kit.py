@@ -53,6 +53,17 @@ def test_a_repo_that_carries_its_kit_is_ok(fleet_dir: Path) -> None:
     assert finding.severity == "ok" and "workload" in finding.message
 
 
+def test_a_scaffolder_is_read_through_the_package_it_scaffolds_from(fleet_dir: Path) -> None:
+    project = make_project(fleet_dir, "alpha", layout=".agents")
+    _declare(project, "scaffolder")
+    # The reader judges the project's root and finds the package under templates/base itself.
+    _tool(project, f'#!/bin/sh\n[ "$*" = "--carries {project} --kind scaffolder" ] || exit 3\n')
+    (project / "templates" / "base").mkdir(parents=True)
+    (project / "vendor").rename(project / "templates" / "base" / "vendor")
+    finding = _kit(fleet_dir)
+    assert finding.severity == "ok" and "scaffolder" in finding.message
+
+
 def test_a_missing_item_is_named_in_the_finding(fleet_dir: Path) -> None:
     project = make_project(fleet_dir, "alpha", layout=".agents")
     _declare(project, "workload")

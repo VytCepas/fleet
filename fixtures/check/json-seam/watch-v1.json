@@ -1,0 +1,63 @@
+{
+  "checks": [
+    {
+      "project": "alpha",
+      "task": "lint",
+      "status": "fail",
+      "detail": "command failed with no output",
+      "duration": 0.03665433399146423,
+      "checked_at": "2026-12-25T12:59:19+00:00",
+      "head": "aa56044b041793a504d8ccf3e7c7e3b91f8a9729",
+      "cached": false
+    },
+    {
+      "project": "alpha",
+      "task": "test",
+      "status": "skip",
+      "detail": "no command declared",
+      "duration": 0.0,
+      "checked_at": "2026-12-25T12:59:19+00:00",
+      "head": "aa56044b041793a504d8ccf3e7c7e3b91f8a9729",
+      "cached": false
+    },
+    {
+      "project": "alpha",
+      "task": "ci",
+      "status": "unknown",
+      "detail": "",
+      "duration": 0.0,
+      "checked_at": "2026-12-25T12:59:19+00:00",
+      "head": "",
+      "cached": false
+    },
+    {
+      "project": "alpha",
+      "task": "prs",
+      "status": "unknown",
+      "detail": "",
+      "duration": 0.0,
+      "checked_at": "2026-12-25T12:59:19+00:00",
+      "head": "",
+      "cached": false
+    },
+    {
+      "project": "alpha",
+      "task": "cloud",
+      "status": "none",
+      "detail": "",
+      "duration": 0.0,
+      "checked_at": "2026-12-25T12:59:20+00:00",
+      "head": "",
+      "cached": false
+    }
+  ],
+  "text": "1 fleet alert(s): [warning] alpha: lint is failing (lint)",
+  "alerts": [
+    {
+      "project": "alpha",
+      "level": "warning",
+      "category": "lint",
+      "message": "lint is failing"
+    }
+  ]
+}
