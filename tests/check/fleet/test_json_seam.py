@@ -196,7 +196,7 @@ def test_an_unknown_level_is_refused(verb: str, path: tuple[Any, ...]) -> None:
     for key in path[:-1]:
         node = node[key]
     node[path[-1]] = "probably-fine"
-    assert not _validator(f"{verb}.v1.schema.json").is_valid(payload)
+    assert not _validator(f"{verb}-v1.schema.json").is_valid(payload)
 
 
 # --- The negative cases: plausible-but-wrong payloads must be REFUSED ---
