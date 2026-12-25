@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/VytCepas/fleet/schemas/watch-v1.schema.json",
+  "title": "projects-orchestrator watch --json (v1)",
+  "description": "One scheduled pass: what it checked and what crossed a threshold. Read by the ambient layer's status line.",
+  "x-schema-version": 1,
+  "type": "object",
+  "required": ["checks", "text", "alerts"],
+  "properties": {
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["project", "task", "status", "detail", "duration", "checked_at", "head", "cached"],
+        "properties": {
+          "project": { "type": "string" },
+          "task": { "type": "string" },
+          "status": { "type": "string" },
+          "detail": { "type": "string" },
+          "duration": { "type": "number" },
+          "checked_at": { "type": "string" },
+          "head": { "type": "string" },
+          "cached": {
+            "description": "True when a cached pass stood in for a run (--changed-only).",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "text": { "description": "One human-readable summary of the alerts.", "type": "string" },
+    "alerts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["project", "level", "category", "message"],
+        "properties": {
+          "project": { "type": "string" },
+          "level": { "type": "string", "enum": ["critical", "warning"] },
+          "category": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      }
+    }
+  }
+}

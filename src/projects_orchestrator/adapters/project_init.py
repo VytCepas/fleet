@@ -26,7 +26,7 @@ from projects_orchestrator.runner import RunResult, run_command
 
 _log = logging.getLogger(__name__)
 
-UPSTREAM_REPO = "VytCepas/project-init"
+UPSTREAM_REPO = "VytCepas/yard"
 UPGRADE_WORKFLOW = "project-init-upgrade.yml"
 
 # Where each forge's upgrade workflow lives in a child tree. project-init ships

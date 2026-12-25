@@ -394,6 +394,8 @@ Read and search the fleet's memory — the "all-knowing" layer.
 - `def load_graph_facts` — Read a graphify graph's nodes as memory facts; never raises.
 - `def load_memory` — Load one project's memory via its tier's retrieval surface; never raises.
 - `def search_memory` — Search all loaded memories, ranked by BM25 relevance (pure).
+- `def best_per_note` — One hit per note, in the order :func:`search_memory` ranked the notes (pure).
+- `def clip_line` — ``line`` on one row, at most ``width`` characters around its first match (pure).
 
 ### `projects_orchestrator/models.py`
 

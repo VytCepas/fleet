@@ -33,7 +33,7 @@ _log = logging.getLogger(__name__)
 # Where project-init publishes the machine-readable contract it ships
 # (VytCepas/project-init#603, packaged via #786).
 UPSTREAM_SCHEMA_URL = (
-    "https://raw.githubusercontent.com/VytCepas/project-init/main/schemas/descriptor.schema.json"
+    "https://raw.githubusercontent.com/VytCepas/yard/main/schemas/descriptor.schema.json"
 )
 
 # Where project-init declares the descriptor contract version it emits (#221).
@@ -42,7 +42,7 @@ UPSTREAM_SCHEMA_URL = (
 # warn a new WARN changes nothing anyone sees.
 UPSTREAM_CONTRACT_SOURCE = "src/project_init/scaffold.py"
 UPSTREAM_CONTRACT_URL = (
-    f"https://raw.githubusercontent.com/VytCepas/project-init/main/{UPSTREAM_CONTRACT_SOURCE}"
+    f"https://raw.githubusercontent.com/VytCepas/yard/main/{UPSTREAM_CONTRACT_SOURCE}"
 )
 _CONTRACT_RE = re.compile(r"""^CONTRACT_VERSION\s*=\s*["']?(\d+)["']?\s*$""", re.MULTILINE)
 

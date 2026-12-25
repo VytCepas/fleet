@@ -168,6 +168,14 @@ def _freshness_finding(name: str, cached: dict[str, CheckResult] | None) -> Audi
 _KIT_TIMEOUT = 30
 
 
+def _vendored_tool(root: Path, name: str) -> Path | None:
+    """The project's own copy of a naming-package tool; a scaffolder keeps the package under ``templates/base/``."""
+    for home in ("vendor/naming", "templates/base/vendor/naming"):
+        if (root / home / name).is_file():
+            return root / home / name
+    return None
+
+
 def _kit_finding(descriptor: ProjectDescriptor) -> AuditFinding:
     """Hold the project to the kit its repo-kind inherits (the standard kit, #1436, category ``kit``; never raises).
 
@@ -191,8 +199,8 @@ def _kit_finding(descriptor: ProjectDescriptor) -> AuditFinding:
             descriptor.name, "kit", OK, "declares no repo-kind: the kit is not judged"
         )
     kind = match.group(1)
-    tool = root / "vendor" / "naming" / "standard-kit.sh"
-    if not tool.is_file():
+    tool = _vendored_tool(root, "standard-kit.sh")
+    if tool is None:
         return AuditFinding(
             descriptor.name,
             "kit",
@@ -292,14 +300,7 @@ def _verbs_finding(descriptor: ProjectDescriptor) -> AuditFinding:
             name, "verbs", OK, f"{_VERBS_ID}: declares no repo-kind, the verbs are not judged"
         )
     kind = match.group(1)
-    tool = next(
-        (
-            root / rel
-            for rel in ("vendor/naming/lint-name.sh", "templates/base/vendor/naming/lint-name.sh")
-            if (root / rel).is_file()
-        ),
-        None,
-    )
+    tool = _vendored_tool(root, "lint-name.sh")
     if tool is None:
         return AuditFinding(
             name,

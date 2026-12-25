@@ -135,14 +135,23 @@
       "required": ["project", "branch", "dirty", "ahead", "behind", "last_commit", "detail"],
       "properties": {
         "project": { "type": "string" },
-        "branch": { "type": "string" },
-        "dirty": { "type": "boolean" },
+        "branch": {
+          "description": "null means unknown: the folder is no git repository (`detail` says so) or git failed.",
+          "type": ["string", "null"]
+        },
+        "dirty": {
+          "description": "null means unknown, NOT clean: no git repository, or `git status` failed.",
+          "type": ["boolean", "null"]
+        },
         "ahead": {
           "description": "null means unknown / no upstream -- NOT zero.",
           "type": ["integer", "null"]
         },
         "behind": { "type": ["integer", "null"] },
-        "last_commit": { "type": "string" },
+        "last_commit": {
+          "description": "null means there is no commit to date: no git repository, an empty one, or git failed.",
+          "type": ["string", "null"]
+        },
         "detail": { "type": "string" }
       }
     },

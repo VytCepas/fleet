@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/VytCepas/fleet/schemas/audit-v1.schema.json",
+  "title": "projects-orchestrator audit --json (v1)",
+  "description": "One report per audited project. Read by the ambient layer's repo audit. `audit --json --digest` is another payload: see audit-digest.v1.schema.json.",
+  "x-schema-version": 1,
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["project", "findings"],
+    "properties": {
+      "project": { "type": "string" },
+      "findings": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["project", "category", "severity", "message"],
+          "properties": {
+            "project": { "type": "string" },
+            "category": { "type": "string" },
+            "severity": { "type": "string", "enum": ["ok", "warn", "fail"] },
+            "message": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}
