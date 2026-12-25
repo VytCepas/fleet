@@ -11,8 +11,8 @@ runtime, with nothing in this repo going red (#219).
 | `snapshot --json` | `snapshot.v1.schema.json` | `fixtures/check/json-seam/snapshot-v1.json` | **bare array** |
 | `events --json` | `events.v1.schema.json` | `fixtures/check/json-seam/events-v1.json` | **bare array** |
 | `audit --json --digest` | `audit-digest.v1.schema.json` | `fixtures/check/json-seam/audit-digest-v1.json` | **object** |
-| `audit --json` | `audit.v1.schema.json` | `fixtures/check/json-seam/audit-v1.json` | **bare array** |
-| `watch --json` | `watch.v1.schema.json` | `fixtures/check/json-seam/watch-v1.json` | **object** |
+| `audit --json` | `audit-v1.schema.json` | `fixtures/check/json-seam/audit-v1.json` | **bare array** |
+| `watch --json` | `watch-v1.schema.json` | `fixtures/check/json-seam/watch-v1.json` | **object** |
 
 The readers of the last two are the ambient layer's repo audit
 (`audit --json`) and its status line (`watch --json`). Neither carries an in-band version: the

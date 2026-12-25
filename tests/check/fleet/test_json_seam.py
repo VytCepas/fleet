@@ -40,8 +40,8 @@ CONSUMED = {
     "snapshot": ("snapshot.v1.schema.json", "snapshot-v1.json"),
     "events": ("events.v1.schema.json", "events-v1.json"),
     "audit-digest": ("audit-digest.v1.schema.json", "audit-digest-v1.json"),
-    "audit": ("audit.v1.schema.json", "audit-v1.json"),
-    "watch": ("watch.v1.schema.json", "watch-v1.json"),
+    "audit": ("audit-v1.schema.json", "audit-v1.json"),
+    "watch": ("watch-v1.schema.json", "watch-v1.json"),
 }
 
 
@@ -177,14 +177,14 @@ def test_snapshot_output_validates_a_governed_folder_that_is_no_git_repo(
 def test_audit_output_validates(fleet_dir: Path, capsys) -> None:
     payload = _emit(["audit", "--root", str(_fleet(fleet_dir)), "--json"], capsys)
     assert payload[0]["findings"]
-    assert _validator("audit.v1.schema.json").validate(payload) is None
+    assert _validator("audit-v1.schema.json").validate(payload) is None
 
 
 def test_watch_output_validates(fleet_dir: Path, capsys) -> None:
     git_init(make_project(fleet_dir, "red", tooling={"lint": "false"}))
     payload = _emit(["watch", "--root", str(fleet_dir), "--json"], capsys)
     assert payload["checks"] and payload["alerts"]
-    assert _validator("watch.v1.schema.json").validate(payload) is None
+    assert _validator("watch-v1.schema.json").validate(payload) is None
 
 
 @pytest.mark.parametrize(

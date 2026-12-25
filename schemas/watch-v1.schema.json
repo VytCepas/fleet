@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/VytCepas/fleet/schemas/watch.v1.schema.json",
+  "$id": "https://github.com/VytCepas/fleet/schemas/watch-v1.schema.json",
   "title": "projects-orchestrator watch --json (v1)",
   "description": "One scheduled pass: what it checked and what crossed a threshold. Read by the ambient layer's status line.",
   "x-schema-version": 1,
