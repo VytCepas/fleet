@@ -1,3 +1,9 @@
+---
+kind: decision-record
+owner: @VytCepas
+status: accepted
+---
+
 # ADR-007: Agent runs are isolated, PR-bounded, and never reach the data plane
 
 - Status: accepted

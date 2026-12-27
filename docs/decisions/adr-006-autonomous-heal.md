@@ -1,3 +1,9 @@
+---
+kind: decision-record
+owner: @VytCepas
+status: accepted
+---
+
 # ADR-006: Autonomous Heal — Scoped Agent Dispatch for Failing Gates
 
 - Status: accepted

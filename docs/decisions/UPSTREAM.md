@@ -1,3 +1,9 @@
+---
+kind: decision-record
+owner: @VytCepas
+status: unreviewed
+---
+
 # ADRs cited from project-init
 
 Some decisions this repo depends on were made in

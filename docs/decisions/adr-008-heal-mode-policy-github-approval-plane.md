@@ -1,3 +1,9 @@
+---
+kind: decision-record
+owner: @VytCepas
+status: accepted
+---
+
 # ADR-008: Heal-mode policy, with GitHub as the notification and approval plane
 
 - Status: accepted; amended 2026-09-19 (#165) — see Amendment
