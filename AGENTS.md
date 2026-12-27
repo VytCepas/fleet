@@ -9,11 +9,10 @@ Canonical instructions for **all** coding agents.
 - [`docs/explanation/overview.md`](docs/explanation/overview.md) — the whole system on one page
 - [`.agents/project-init.md`](.agents/project-init.md) — workflow, conventions, task tracking
 - [`.agents/memory/MEMORY.md`](.agents/memory/MEMORY.md) — memory index (read first for context)
-- [`.agents/docs/`](.agents/docs/) — ADRs and development guides
+- [`.agents/docs/`](.agents/docs/) — development guides (decisions: [`docs/decisions/`](docs/decisions/))
 - `.agents/docs/code-map.md` — what each module does; **read before grepping** (`just code-map` refreshes it)
 - [`.agents/CAPABILITIES.md`](.agents/CAPABILITIES.md) — generated inventory of the hooks and skills
 - Per-agent wiring is generated into `.codex/`; do not hand-edit it.
-- `just code-map` — generates a module map into `.agents/docs/`; read it before grepping
 
 ## Skills (load on demand)
 
@@ -35,7 +34,7 @@ Before a GitHub action, check the available skills and load only the one that ma
 - **Token efficiency** — filter tool output (`just test-quick` while iterating, `tail` noisy commands, read line ranges); delegate broad sweeps to `Explore`. Playbook: the `token-efficiency` skill.
 - **Ownership boundaries** — each tool owns one concern: uv/bun dependencies, `just` commands, `.env` environment variables; `gates/toolchain-check.sh` holds it.
 - **Docs** — Diátaxis layout in [`docs/`](docs/); record decisions with the `add-decision-record` skill.
-- **Never weaken a gate to get green.** Secret scanning (gitleaks) and lifecycle gating run as git hooks (`.agents/scripts/install-hooks.sh`, installed at session start) plus CI, binding every agent; baselines only shrink (`gates/baseline-growth.sh`). Production credentials belong to review-gated CI jobs, never an agent shell (ADR-012); `prod_guard` and `package_guard` are guardrails, not guarantees. Per-agent detail: `.agents/docs/guides/enforcement.md`.
+- **Never weaken a gate to get green.** Secret scanning (gitleaks) and lifecycle gating run as git hooks (`.agents/scripts/install-hooks.sh`, installed at session start) plus CI, binding every agent; baselines only shrink (`gates/baseline-growth.sh`). Production credentials belong to review-gated CI jobs, never an agent shell (project-init ADR-012); `prod_guard` and `package_guard` are guardrails, not guarantees. Per-agent detail: `.agents/docs/guides/enforcement.md`.
 - **Agent support tiers** — only the Claude Code path is functionally CI-tested; the git/CI checks are the boundary for every agent. Codex: `.codex/hooks.json` (advisory).
 - **This repository is PUBLIC** — a commit, issue or PR body publishes. Never a client or account name, an email address, a local absolute path, private agent-config content, or `fleet.yaml`. Read `.agents/docs/guides/publishing.md` first.
 
