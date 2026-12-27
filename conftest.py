@@ -75,6 +75,14 @@ if TYPE_CHECKING:
     from collections.abc import Generator, Mapping
 
 
+# Never looked at: where a sandbox forbids reading `.env*`, pytest's stat of `.env.example` stops the
+# run before the first test (PI-1184). `testpaths` would not help: every root entry is still judged.
+# A hook, not `collect_ignore_glob`: an owner's own list and this one would replace each other.
+def pytest_ignore_collect(collection_path: Path) -> bool | None:
+    """Leave `.env*` out of collection; None leaves every other path to pytest."""
+    return True if collection_path.name.startswith(".env") else None
+
+
 def _cargo_home(root: Path, source: Path) -> str:
     """The test run's CARGO_HOME: only *source*'s registry/git *caches* symlinked in.
 

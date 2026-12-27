@@ -464,6 +464,8 @@ class _Word(NamedTuple):
     #: a plain word with a fixed name — a pattern cannot equal `echo` — and
     #: `_ends_analysis` refuses a command name that could glob into one.
     plain: bool
+    #: Offset of the word in the whole command.
+    start: int
 
 
 class _Simple(NamedTuple):
@@ -527,7 +529,7 @@ def _read_word(command: str, i: int) -> tuple[_Word, int] | None:
         else:
             plain = plain and ch != "$"
             i += 1
-    return _Word(command[start:i], tuple(quoted), plain), i
+    return _Word(command[start:i], tuple(quoted), plain, start), i
 
 
 def _lex(command: str) -> tuple[list[_Simple], list[tuple[int, int]]] | None:
@@ -713,6 +715,8 @@ def _message_regions(simple: _Simple) -> list[tuple[int, int]]:
     tokens = [word.text if word.plain or word.text.startswith("-") else "" for word in words]
     if not _takes_message(tokens, at):
         return []
+    if any(_head(word) in _EXEC_WRAPPERS for word in words[:at]) and _commit_opens_editor(simple):
+        return []
     attached = tuple(f"{flag}=" for flag in _MESSAGE_FLAGS)
     regions: list[tuple[int, int]] = []
     for k in range(at + 1, len(words)):
@@ -723,6 +727,97 @@ def _message_regions(simple: _Simple) -> list[tuple[int, int]]:
         elif word.text.startswith(attached):
             regions.extend(word.quoted)
     return regions
+
+
+#: `git commit -e`, alone, anywhere in a cluster (`-qe`, `-ea`) or as `--edit` and its
+#: abbreviations. The letters before `e` are the ones that take no value.
+_COMMIT_EDIT = re.compile(r"-[ainopqsvz]*e.*|--e(?:d(?:it?)?)?", re.DOTALL)
+
+
+def _commit_opens_editor(simple: _Simple) -> bool:
+    """True when *simple* is a `git commit` that opens an editor on its message.
+
+    `GIT_EDITOR=sh` and `-c core.editor=sh` RAN the message only with `-e`: `-m`
+    alone opened no editor, so naming one is not enough to ask (#1058).
+    """
+    at = _git_args(simple, "commit")
+    if at is None:
+        return False
+    message = False
+    for word in simple.words[at:]:
+        if message:  # the text itself, whatever it looks like
+            message = False
+            continue
+        text = _dequoted(word.text)
+        if text == "--":
+            return False
+        if _COMMIT_EDIT.fullmatch(text):
+            return True
+        message = text in _MESSAGE_FLAGS
+    return False
+
+
+def _unquoted(word: _Word, command: str, marks: str = "'\"$") -> str:
+    """*word* without its quoted regions that open with one of *marks*."""
+    text, at = "", word.start
+    for start, end in word.quoted:
+        if command[start] in marks:
+            text += command[at:start]
+            at = end
+    return text + command[at : word.start + len(word.text)]
+
+
+def _escaped_space_regions(words: list[_Word], command: str) -> list[tuple[int, int]]:
+    """The words an escaped space joins: `terraform\\ destroy` is one pattern,
+    exactly as `'terraform destroy'` is (#1058)."""
+    return [
+        (word.start, word.start + len(word.text))
+        for word in words
+        if re.search(r"\\[ \t]", _unquoted(word, command))
+    ]
+
+
+_LAST_ARGUMENT = re.compile(r"\$(?:_(?![A-Za-z0-9_])|\{_\})")
+#: Statements that left `$_` as it was when run, or that are not certain to set it.
+_KEEPS_LAST_ARGUMENT = frozenset({"", "[[", "!", "time"})
+
+
+def _may_vanish(word: _Word) -> bool:
+    """True when *word* can expand to no word at all: `$EMPTY`, `$(true)`, `"$@"`."""
+    if word.quoted:
+        return "@" in word.text
+    return bool(re.search(r"[$`*?\[]", word.text))
+
+
+def _before_last_argument(args: list[_Word]) -> list[_Word]:
+    """*args* without every word that can be the last one once they are expanded."""
+    kept = list(args)
+    while kept and _may_vanish(kept.pop()):
+        pass
+    return kept
+
+
+def _last_argument_read(simples: list[_Simple], k: int, command: str) -> bool:
+    """True when a statement after *k* reads `$_` while it still holds *k*'s last word.
+
+    `command echo "…"; sh -c "$_"` RAN the text. The next foreground command
+    replaces `$_`, so `mkdir d && cd "$_"` reads something else (#1058). After `&&`
+    it counts only next to *k* itself: behind `[[ … ]]` it may never have run.
+    """
+    for i in range(k + 1, len(simples)):
+        later = simples[i]
+        for word in [*later.words, *(target for _io, _op, target in later.redirects)]:
+            # Single quotes and `$'…'` expand nothing, and neither does `\$`.
+            live = re.sub(r"\\.", "", _unquoted(word, command, "'$"), flags=re.DOTALL)
+            if _LAST_ARGUMENT.search(live):
+                return True
+        if (
+            (simples[i - 1].then in (";", "\n") or (simples[i - 1].then == "&&" and i == k + 1))
+            and later.then not in ("|", "|&", "&")
+            and _command_name(later) not in _KEEPS_LAST_ARGUMENT
+        ):
+            return False
+    return False
 
 
 # Operators that would start, pipe or substitute a command if `#` were a word.
@@ -750,20 +845,29 @@ def _prose_spans(command: str) -> list[tuple[int, int]]:
     # #1063 review: `#` is a plain word under bash `interactive_comments` off or
     # zsh's `histchars`, so a comment holding a separator stays in the views.
     spans = [c for c in comments if not _COMMENT_CAN_RUN.search(command, *c)]
-    for simple in simples:
+    for k, simple in enumerate(simples):
         if not simple.words or _flows_onward(simple):
             continue
         at = _peel(simple.words)
         head = "" if at is None else _head(simple.words[at])
         args = [] if at is None else simple.words[at + 1 :]
-        grep_args = _git_grep_args(simple)
+        grep_args = _git_args(simple, "grep")
         if head in _PROSE_HEADS or head in _PROSE_PATTERN_TOOLS:
             if head == "printf" and any(_dequote(word.text).startswith("-v") for word in args):
                 # `printf -v c "…"; $c` RAN in bash: the text became a command
                 # through the variable, and no verb was left anywhere to see.
                 # Dequoted, because `printf '-v' c "…"` assigns too (#1043).
                 continue
+            # #1058: behind a prefix, `printf $'-v'` assigns too, and `$_` hands
+            # echo's last word on. Without a prefix both were always silent and
+            # stay so by decision.
+            if at and head == "printf" and args and _dequoted(args[0].text).startswith("-v"):
+                continue
+            if at and head == "echo" and _last_argument_read(simples, k, command):
+                args = _before_last_argument(args)
             regions = [region for word in args for region in word.quoted]
+            if head in _PROSE_PATTERN_TOOLS:
+                regions += _escaped_space_regions(args, command)
         elif grep_args is not None:
             # #1039: `git grep <pattern>` searches its argument like `grep`, so a
             # quoted pattern naming a destructive verb is prose, not the verb —
@@ -771,7 +875,9 @@ def _prose_spans(command: str) -> list[tuple[int, int]]:
             # executes its own quoted arguments; the one exec path,
             # `-O`/`--open-files-in-pager`, is caught by `_git_grep_runs_pager`
             # whether its value is blanked or not.
-            regions = [region for word in simple.words[grep_args:] for region in word.quoted]
+            args = simple.words[grep_args:]
+            regions = [region for word in args for region in word.quoted]
+            regions += _escaped_space_regions(args, command)
         else:
             regions = _message_regions(simple)
         spans.extend(
@@ -954,10 +1060,10 @@ def _peel(words: list[_Word], *, bare_path_ok: bool = False) -> int | None:
     return i if i < len(words) else None
 
 
-def _git_grep_args(simple: _Simple) -> int | None:
-    """Index of the first argument `git grep` itself takes in *simple*, or None.
+def _git_args(simple: _Simple, subcommand: str) -> int | None:
+    """Index of the first argument `git <subcommand>` itself takes in *simple*, or None.
 
-    Past `_peel` and git's global options. Only the words from here on are
+    Past `_peel` and git's global options. Only a grep's words from here on are
     prose: `git -c core.fsmonitor='…' grep` and a GIT_CONFIG_* prefix RAN their
     value, and with a PATH prefix a planted ./git ran the pattern (#1043).
     """
@@ -975,7 +1081,7 @@ def _git_grep_args(simple: _Simple) -> int | None:
             i += 1
             continue
         break
-    return i + 1 if i < len(words) and words[i].text == "grep" else None
+    return i + 1 if i < len(words) and words[i].text == subcommand else None
 
 
 def _git_grep_runs_pager(after_git: list[str]) -> str | None:
@@ -1266,6 +1372,82 @@ _SUBSTITUTION = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
 # this from the tokenizer also retires the redirection lookaround the regex
 # needed: shlex already emits `>&` and `&>` as distinct tokens, so a bare `&` is
 # unambiguously a separator and `2>&1` cannot be mistaken for one.
+# ── #1182: `self.key` is an attribute, `server.key` is a file ───────────────
+# Both spell `name.key`. Inside a heredoc of source text a name is an attribute when it
+# stands where an expression does and no such file is there to read. Everything else, and
+# every command this cannot follow, is read as before.
+_SOURCE_TEXT = re.compile(
+    r"(?:^|;|&&)[ \t]*(?:python3?(?:[ \t]+-)?|cat[ \t]*>>?[ \t]*[^\s;&|<>()]+"
+    r"\.(?:py|js|jsx|ts|tsx|go|rs|java|kt|rb|php|sql)[\"']?)[ \t]*<<[ \t]*(['\"]?)(\w+)\1$",
+    re.MULTILINE,
+)
+_ATTRIBUTE = re.compile(
+    r"(?:(?:^[ \t]*(?![\w.]+$)|[(,\[]\s*(?:\w+=)?|[=+%&!?:][ \t]+|==|=>[ \t]*"
+    r"|(?<=\.key)[ \t]*[<>][ \t]+|\b(?:return|yield|if|elif|else|and|or|not|is|in|while"
+    r"|select|distinct|where|by|on|when|then|SELECT|DISTINCT|WHERE|AND|OR|BY|ON|WHEN|THEN)[ \t]+)"
+    r"(?=[A-Za-z_])|\w\([^()\n]*\))"
+    r"(?=[\w.]*\.(?:key|pem|p12|pfx|jks|keystore|env)\b)"
+    r"(?P<name>\.?[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)(?!\w)"
+    r"(?=[ \t]*(?:;?$|[,)\]}:(\[]|[-+*/%&^<>!=]?=|[<>+?]|\|\|"
+    r"|(?:and|or|if|else|for|in|is|not|as|from|AS|FROM|DESC)\b))",
+    re.MULTILINE,
+)
+#: A shell that could be given the text, or a folder this cannot name.
+_UNFOLLOWED = re.compile(
+    r"(?<![\w.-])(?:(?:(?:[bcdksz]|fi)?a?sh|eval)\b|(?:source|\.)[ \t]+(?!\S+\.sh(?:[\s;&]|$)))"
+    r"|\b(?:HOME|TMPDIR|CDPATH)=|\b(?:pushd|popd|chdir)\b"
+)
+_ONE_CD = re.compile(
+    r"[ \t]+((?:~|\$HOME|\$TMPDIR)(?:/[\w./@%+-]*)?|[\w./@%+][\w./@%+-]*)[ \t]*(?:[;&\n]|$)"
+)
+
+
+#: A call that takes a path: what `open(conf.key)` reads is a file.
+_OPENS = re.compile(
+    r"\b(?:open|Path|readFile(?:Sync)?|ReadFile|File\.read|file_get_contents)\(\s*\Z"
+)
+
+
+def _without_attributes(command: str, cwd: Path | None) -> str:
+    """*command* with `x.key` spelled `x_key` where heredoc source reads an attribute."""
+    if cwd is None or not cwd.is_absolute():
+        return command  # no folder to look the names up in
+    shell, bodies, at = "", [], 0
+    for opened in _SOURCE_TEXT.finditer(command):
+        if opened.start() < at:
+            continue  # inside the text before it
+        end = f"{command}\n".find(f"\n{opened[2]}\n", opened.end())
+        if end < 0:
+            break
+        shell += command[at : opened.end()]
+        bodies.append((opened.end(), end))
+        at = end
+    shell = _dequoted(shell + command[at:])
+    moves = re.split(r"\bcd\b", shell)[1:]
+    folders = [cwd]
+    if moves:
+        into = _ONE_CD.match(moves[0])
+        if len(moves) > 1 or into is None or ".." in into[1]:
+            return command
+        # Path.expanduser raises without a home folder, and a guard that raises lets the command run.
+        folders.append(cwd / os.path.expanduser(os.path.expandvars(into[1])))  # noqa: PTH111
+    if not bodies or _UNFOLLOWED.search(shell):
+        return command
+    chars = list(command)
+    seen: dict[str, bool] = {}
+    for start, end in bodies:
+        if re.search(r"\b(?:cd|pushd|chdir|cwd)\b", command[start:end]):
+            return command
+        for found in _ATTRIBUTE.finditer(command, start, end):
+            name = found["name"]
+            if name not in seen:
+                seen[name] = any(os.path.exists(folder / name) for folder in folders)  # noqa: PTH110 — never raises
+            at = found.start("name")
+            if not seen[name] and not _OPENS.search(command[max(start, at - 40) : at]):
+                chars[slice(*found.span("name"))] = name.replace(".", "_")
+    return "".join(chars)
+
+
 _PIPE_TOKENS = frozenset({"|", "|&"})
 # A NEWLINE IS A STATEMENT SEPARATOR, and shlex does not think so by default:
 # it is whitespace, so `cmd1\ncmd2` came back as ONE statement with `cmd2` read
@@ -1655,31 +1837,13 @@ _READER_VERBS = frozenset(
 _SUBSTITUTION_BLANK = "_"
 
 
-def _leaf_commands(command: str) -> list[str]:
-    """Every simple command in *command*, including ones inside substitutions.
-
-    The outer text keeps its shape with substitutions blanked out, so an
-    exempt verb wrapping a read is judged on the read, not on the wrapper.
-    """
-    out: list[str] = []
-    pending = [command]
-    while pending and len(out) < 100:
-        chunk = pending.pop()
-        inner = [g for match in _SUBSTITUTION.finditer(chunk) for g in match.groups() if g]
-        if inner:
-            pending.extend(inner)
-            chunk = _SUBSTITUTION.sub(_SUBSTITUTION_BLANK, chunk)
-        out.extend(re.split(r"[;&|\n]+", chunk))
-    return out
-
-
 def _statements(command: str) -> list[list[str]]:
     """Split *command* into statements as token lists, pipelines kept intact.
 
-    `_leaf_commands` collapses `;`, `&` and `|` into one separator, which loses
-    the distinction that matters for the reader check: `a | b` shares a data path
-    and `a && b` does not. Substitutions are inlined the same way, so a read
-    hidden inside one is still judged.
+    Collapsing `;`, `&` and `|` into one separator would lose the distinction
+    that matters for the reader check: `a | b` shares a data path and `a && b`
+    does not. Substitutions are pulled out and judged as statements of their own,
+    so a read hidden inside one is still judged.
 
     TOKENS, NOT SUBSTRINGS, and this is the fourth defect in this one function
     that says why. Every previous cut split the raw string, so it could not tell
@@ -2193,8 +2357,9 @@ def evaluate(
     permission_mode: str,
     allow: list[re.Pattern[str]],
     problems: list[str] | None = None,
+    cwd: Path | None = None,
 ) -> dict | None:
-    """Return the hook verdict for *command*, or None to let it through."""
+    """Return the hook verdict for *command*, run in *cwd*, or None to let it through."""
     if any(p.search(command) for p in allow):
         return None
     # Computed once, not per rule: 20-odd rules over the same string.
@@ -2209,8 +2374,15 @@ def evaluate(
         # that matches ONLY inside a commit message or a grep pattern was
         # reading documentation, not an operation.
         if any(pattern.search(whole) and pattern.search(bare) for whole, bare in pairs):
+            # #1182: these rules also match SQL in code that a command writes to a file.
+            hint = (
+                "If the text is only meant to go into a file, write it with your "
+                "file-writing tool, if you have one, instead of a shell command. "
+                if label.startswith("SQL ")
+                else ""
+            )
             return _verdict(
-                f"prod_guard: '{label}' is a destructive operation. "
+                f"prod_guard: '{label}' is a destructive operation. {hint}"
                 "If this is intentional and safe, add a matching regex to "
                 "safety.allow in .agents/config.yaml, or run it yourself. "
                 "(Guardrail only — real protection is credential separation, "
@@ -2238,7 +2410,7 @@ def evaluate(
             permission_mode,
             problems,
         )
-    exposure = _exposes_secret(command)
+    exposure = _exposes_secret(_without_attributes(command, cwd))
     if exposure is not None:
         return _verdict(
             f"prod_guard: '{exposure}' — its contents would enter the transcript "
@@ -2275,7 +2447,7 @@ def main() -> int:
         for problem in problems:
             # Best-effort second channel. Not the primary one — see _verdict.
             print(f"prod_guard: {problem}", file=sys.stderr)
-        verdict = evaluate(command, mode, allow, problems)
+        verdict = evaluate(command, mode, allow, problems, root)
     except Exception:  # noqa: BLE001 — guardrail must never break the session
         verdict = None
 

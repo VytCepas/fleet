@@ -1,6 +1,6 @@
 ---
 name: add-decision-record
-description: Records an architectural decision as a new ADR in .agents/docs/decisions/ using the MADR template. Use when a non-obvious design choice is made so future agents understand why.
+description: Records an architectural decision as a new ADR in docs/decisions/ using the MADR template. Use when a non-obvious design choice is made so future agents understand why.
 when_to_use: Use when the user says "record this decision", "write an ADR", or when you make an architectural choice (library, pattern, boundary, trade-off) that a future session would otherwise re-litigate. Do not use for trivial or easily reversed choices.
 user-invocable: true
 effort: low
@@ -19,18 +19,17 @@ Not warranted: formatting choices, renames, anything fully explained by code.
 
 ## Steps
 
-1. Find the next free number: read the `# ADR-NNN:` title of every record in
-   `.agents/docs/decisions/` (older ones may be named `adr-NNN-*.md`) and take
-   the highest `NNN` + 1.
-2. Copy `.agents/docs/decisions/template.md` to
-   `.agents/docs/decisions/<kebab-slug>.md`. The number goes in the title, not
-   the file name: the naming standard keeps digits and abbreviations out of
-   names.
+1. Find the next free number: in `docs/decisions/`, take the highest number any
+   record carries + 1. It is the `NNNN-` that starts the file name; an older
+   record may carry it as `adr-NNN-*.md` or in a `# ADR-NNN:` title instead.
+2. Copy `docs/decisions/template.md` to `docs/decisions/NNNN-<slug>.md`, the number in
+   four digits. Set `alias` to `D-<n>` (the number without its leading zeros)
+   and `date` to today.
 3. Fill every section. Keep it short — context (2-5 sentences), the options
    actually considered, the decision with its justification, and honest
    consequences (including the bad ones). Delete the template's comments.
-4. Set Status to `accepted` if the decision is already in effect, otherwise
+4. Set `status` to `accepted` if the decision is already in effect, otherwise
    `proposed`.
-5. If the ADR supersedes an older one, mark the old ADR
-   `superseded by ADR-NNN` — do not delete it.
+5. If the ADR supersedes an older one, name the old one in `supersedes`, and in
+   the old one set `status: superseded` and `superseded_by` — do not delete it.
 6. Mention the new ADR in the commit/PR that implements the decision.

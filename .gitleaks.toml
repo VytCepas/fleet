@@ -10,18 +10,26 @@
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 description = "project-init scaffold record (content hashes, not secrets)."
-# Deliberately NARROW: allowlist only the specific generated file whose content
-# hashes trip the default rules (.agents/config.yaml, PI-554). We do NOT
-# allowlist whole example/config templates by path — that would create a blind
-# spot where a real credential later committed to a `.env.example` / `*.example.*`
-# file goes unscanned by both the pre-commit and CI gitleaks gates. Those example
-# files ship empty or "$VAR" placeholders that don't trip the default ruleset
-# anyway (verified against the governance + multi-model overlays), so no
-# example-path exemption is needed.
+# Deliberately NARROW: both must match, the one generated file (anchored) AND the
+# one line that maps paths to sha256 hashes (PI-554). Every other line of that file
+# is scanned. targetRules is load-bearing: in a global allowlist gitleaks skips the
+# whole file on the path alone. No whole-file path exemptions for templates either: a
+# real credential committed to one later would go unscanned locally and in CI.
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
 paths = [
-  '''\.agents/config\.yaml''',
+  '''^\.agents/config\.yaml$''',
+]
+regexes = [
+  '''^\s*manifest: \{("[A-Za-z0-9_./-]+": "[0-9a-f]{64}"(, )?)*\}\s*$''',
+]
+
+[[allowlists]]
+description = "The same record elsewhere: its old path in history, and our golden fixtures of it."
+paths = [
   # The CI secret-scan checks out FULL HISTORY, which still contains the record at
   # its pre-PI-606 path — the .agents/ rename does not rewrite past commits. Drop
   # this and every PR fails the gitleaks gate on 3 findings in old commits.

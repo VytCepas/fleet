@@ -1,3 +1,9 @@
+---
+kind: decision-record
+owner: @VytCepas
+status: accepted
+---
+
 # ADR-003: Fleet Engine — Descriptor Reader, Never-Raise Core, Deterministic Controller
 
 **Date:** 2026-07-02

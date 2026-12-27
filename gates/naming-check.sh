@@ -94,7 +94,7 @@ if [ "$rc" -gt 1 ]; then
 fi
 
 # One `rule TAB subject` per finding; the A/V column is the rule's mode, which may change without the finding changing.
-awk -F'\t' 'NF >= 3 && $2 !~ /^name\.(registry-|exemption-|alias|control-|surface-)/ { print $2 "\t" $3 }' "$T/out" | LC_ALL=C sort -u > "$T/now"
+awk -F'\t' 'NF >= 3 && $2 !~ /^name\.(registry-|exemption-|alias-expired|control-|surface-)/ { print $2 "\t" $3 }' "$T/out" | LC_ALL=C sort -u > "$T/now"
 
 if [ "$MODE" = seed ]; then
   if [ -f "$BASELINE" ] && grep -q -v -e '^#' -e '^[[:space:]]*$' "$BASELINE"; then

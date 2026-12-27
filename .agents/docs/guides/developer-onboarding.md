@@ -10,8 +10,8 @@ repository. The one per-clone step: run `.agents/scripts/install-hooks.sh`
 once to activate the `pre-commit` (gitleaks secret scan), `commit-msg`,
 and `pre-push` git hooks — git does not enable repository hooks
 automatically. Install [gitleaks](https://github.com/gitleaks/gitleaks#installing)
-for fast local secret scanning; without it the pre-commit scan is skipped
-and CI catches leaks instead.
+(`mise install` where the project pins it); without it the pre-commit hook
+refuses the commit.
 
 ## Dependency updates (Renovate)
 

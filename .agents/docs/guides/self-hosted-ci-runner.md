@@ -10,6 +10,11 @@ protection and the merge gate stay intact.
 The scaffolded `ci.yml` reads `vars.CI_RUNS_ON` on its compute jobs; one repo
 variable routes them to your machine. Nothing else changes.
 
+**Private repositories only.** Every job takes the variable only when
+`github.event.repository.private` is true. A public repository, or an event whose
+payload carries no repository, stays on GitHub's runner: the safe side, because
+anyone can send a pull request to a public repository.
+
 ## Diagnose first
 
 ```bash
@@ -19,7 +24,7 @@ gh api /users/{username}/settings/billing/actions      # included vs used minute
 
 Meanwhile, verification never stops: `just ci` runs the exact same gate
 locally (the recipes are what CI runs), and the pre-push git hook already
-enforces it.
+runs its lint.
 
 ## Set up the runner (once)
 
@@ -49,7 +54,7 @@ enforces it.
 ## Host prerequisites (PI-840)
 
 The scaffolded workflows provision their own tools where they can (pinned
-actions install `just`, `shfmt`, the language toolchain, gitleaks, semgrep) —
+actions install `just`, `shfmt`, the language toolchain, gitleaks, semgrep, zizmor) —
 but they **assume** a few binaries are already on the host, because GitHub's
 `ubuntu-24.04` images preinstall them. A bare box (fresh WSL distro, minimal
 container) does not. The failure mode is nasty: a missing binary kills the
@@ -107,7 +112,8 @@ sets `PYTEST_XDIST_AUTO_NUM_WORKERS` or passes `-n N`.
 
 ## Trust model — read before enabling
 
-- Use this only on **private repos with trusted collaborators**. A
+- Use this only on **private repos with trusted collaborators** (the workflows
+  enforce the private half). A
   self-hosted runner executes whatever the workflow (and the PR) tells it to,
   on your machine.
 - Never process public-fork PRs on a self-hosted runner.
@@ -118,8 +124,9 @@ sets `PYTEST_XDIST_AUTO_NUM_WORKERS` or passes `-n N`.
   your machine. They cost seconds and fit the free tier once `ci.yml` moves
   off. Do not point them at `CI_RUNS_ON`.
 - Every job that stays GitHub-hosted — `scorecard` (an OSSF requirement) and
-  the pinned workflows above — carries `vars.CI_RUNS_ON == ''` in its `if:`,
-  so while `CI_RUNS_ON` is set it concludes **skipped**, not a failed run that
+  the pinned workflows above — carries
+  `vars.CI_RUNS_ON == '' || !github.event.repository.private` in its `if:`, so
+  while `CI_RUNS_ON` is set on a private repository it concludes **skipped**, not a failed run that
   could never start. Unset the variable and they run again.
 - `validate-pr` follows `CI_RUNS_ON`: it is a required check, so pinned it
   would block every merge during a lockout. It carries only the job's

@@ -22,3 +22,11 @@ fleet-0016	name.word-unregistered	src/projects_orchestrator/urlguard.py	legacy	2
 fleet-0017	name.word-unregistered	tests/access/adapter/test_urlguard.py	legacy	2026-12-28	mirrors src/projects_orchestrator/urlguard.py (fleet-0016); renamed with it
 fleet-0018	name.word-unregistered	tests/agent/fleet/test_procs.py	legacy	2026-12-28	mirrors src/projects_orchestrator/procs.py (fleet-0014); renamed with it
 fleet-0019	name.extension	gates/naming.baseline	tool-required	-	the naming gate reads gates/naming.baseline by name, the file every project-init scaffold ships
+fleet-122601	name.case	docs/decisions/UPSTREAM.md	tool-required	-	tests/check/fleet/test_decision_record_citations.py finds a record by this name; the files moved here from .agents/docs
+fleet-122602	name.word	docs/decisions/adr-003-fleet-engine.md	tool-required	-	tests/check/fleet/test_decision_record_citations.py finds a record by this name; the files moved here from .agents/docs
+fleet-122603	name.word	docs/decisions/adr-004-shared-view-model.md	tool-required	-	tests/check/fleet/test_decision_record_citations.py finds a record by this name; the files moved here from .agents/docs
+fleet-122604	name.word	docs/decisions/adr-005-cloud-control-plane.md	tool-required	-	tests/check/fleet/test_decision_record_citations.py finds a record by this name; the files moved here from .agents/docs
+fleet-122605	name.word	docs/decisions/adr-006-autonomous-heal.md	tool-required	-	tests/check/fleet/test_decision_record_citations.py finds a record by this name; the files moved here from .agents/docs
+fleet-122606	name.word	docs/decisions/adr-007-agent-orchestration.md	tool-required	-	tests/check/fleet/test_decision_record_citations.py finds a record by this name; the files moved here from .agents/docs
+fleet-122607	name.word	docs/decisions/adr-008-heal-mode-policy-github-approval-plane.md	tool-required	-	tests/check/fleet/test_decision_record_citations.py finds a record by this name; the files moved here from .agents/docs
+fleet-122608	name.word-unregistered	docs/decisions/adr-007-agent-orchestration.md	tool-required	-	tests/check/fleet/test_decision_record_citations.py finds a record by this name; the files moved here from .agents/docs

@@ -1,20 +1,27 @@
-# ADR-NNN: {short title: the problem and the chosen solution}
+---
+kind: decision-record
+owner: @VytCepas
+status: proposed
+alias: D-<n>
+date: YYYY-MM-DD
+supersedes: -
+superseded_by: -
+---
+
+# {short title: the problem and the chosen solution}
 
 <!-- MADR-style template (https://adr.github.io/madr/). Copy to
-     <kebab-slug>.md and give the title the next free ADR number — the
+     NNNN-<slug>.md, NNNN the next free record number — the
      add-decision-record skill does this for you. Delete comments before committing.
 
      Diagrams: don't paste a render into the ADR. Draw it with the diagram
      skill (source + picture live at the repo-root paths docs/diagrams/<slug>/,
      or .agents/vault/design/<slug>/ in a vault) and link that folder. Write
-     the href relative to THIS file's home (.agents/docs/decisions/), so the
+     the href relative to THIS file's home (docs/decisions/), so the
      repo-root path docs/diagrams/<slug>/ is linked as
-     ../../../docs/diagrams/<slug>/ (vault: ../../vault/design/<slug>/).
+     ../diagrams/<slug>/ (vault: ../../.agents/vault/design/<slug>/).
      Linking, not pasting, keeps the ADR from drifting when the diagram is
      re-rendered (map-not-territory). -->
-
-- Status: proposed <!-- proposed | accepted | rejected | deprecated | superseded by ADR-XXX -->
-- Date: YYYY-MM-DD
 
 ## Context and Problem Statement
 

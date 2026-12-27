@@ -25,15 +25,14 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   release:
     name: Build + GitHub Release
     runs-on: ubuntu-24.04
-    if: ${{ vars.CI_RUNS_ON == '' }}  # hosted-only: skip (not fail) when CI_RUNS_ON routes CI to a self-hosted runner
-    # Job-level perms override the workflow block, so contents: write is
-    # restated for the release step; id-token + attestations back the SLSA
+    if: ${{ (vars.CI_RUNS_ON == '' || !github.event.repository.private) }}  # hosted-only: skip (not fail) when CI_RUNS_ON routes CI to a self-hosted runner
+    # Only this job writes: contents for the release step; id-token + attestations back the SLSA
     # provenance attestation (#575).
     permissions:
       contents: write
@@ -42,12 +41,14 @@ jobs:
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Install uv
         uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
         with:
           version: "0.11.7"
+          enable-cache: false  # a publishing job reads no shared cache
 
       - name: Build wheel + sdist
         run: uv build
@@ -62,12 +63,15 @@ jobs:
       # below (#574). --no-dev so the SBOM reflects what ships, not dev tooling;
       # uvx runs cyclonedx-py isolated so it doesn't pollute the scanned .venv.
       - name: Generate CycloneDX SBOM
+        env:
+          # renovate: datasource=pypi depName=cyclonedx-bom
+          CYCLONEDX_BOM_VERSION: 9.0.2
         run: |
           uv sync --no-dev
-          uvx --from cyclonedx-bom cyclonedx-py environment .venv -o sbom.cdx.json
+          uvx --from "cyclonedx-bom==${CYCLONEDX_BOM_VERSION}" cyclonedx-py environment .venv -o sbom.cdx.json
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@718ea10b132b3b2eba29c1007bb80653f286566b # v3
+        uses: softprops/action-gh-release@718ea10b132b3b2eba29c1007bb80653f286566b # v3 # zizmor: ignore[superfluous-actions] updates an existing release on a re-run
         with:
           files: |
             dist/*.whl
@@ -79,7 +83,7 @@ jobs:
     name: Publish to registry
     needs: release
     # DISABLED by default — flip PUBLISH_ENABLED to arm it (see header).
-    if: ${{ vars.CI_RUNS_ON == '' && vars.PUBLISH_ENABLED == 'true' }}
+    if: ${{ (vars.CI_RUNS_ON == '' || !github.event.repository.private) && vars.PUBLISH_ENABLED == 'true' }}
     runs-on: ubuntu-24.04
 
     # PyPI trusted publishing (ADR-011): OIDC, no token to custody. One-time:
@@ -92,10 +96,13 @@ jobs:
       contents: read    # job-level perms override the workflow block — keep checkout working
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          persist-credentials: false
       - name: Install uv
         uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
         with:
           version: "0.11.7"
+          enable-cache: false  # a publishing job reads no shared cache
       - name: Build
         run: uv build
       # Pinned to a version tag (not @release/v1) so Renovate's template

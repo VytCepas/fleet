@@ -9,12 +9,17 @@ permissions:
   issues: read
   pull-requests: read
 
+# Re-pushes and title/body edits each start a run; only the newest state matters.
+concurrency:
+  group: validate-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   pr-format-and-issue:
     name: Check PR title, branch, and linked issue
     # A REQUIRED check: pinned to GitHub-hosted, a billing lockout blocks every
     # merge. Its only token is the job's read-only github.token, no PAT.
-    runs-on: ${{ vars.CI_RUNS_ON || 'ubuntu-24.04' }}
+    runs-on: ${{ github.event.repository.private && vars.CI_RUNS_ON || 'ubuntu-24.04' }}
     # Slowest of 417 completed jobs on hosted and self-hosted: 9 s. GitHub's
     # default is 360 min, which a hung job would hold a single runner for.
     timeout-minutes: 10
@@ -34,7 +39,7 @@ jobs:
           # Legacy bracket format accepted during transition.
           NEW_FORMAT='^(feat|fix|chore|docs|test)(\([A-Z][A-Z0-9]{1,9}-[0-9]+\))?!?: .+'
           LEGACY_FORMAT='^\[([A-Z][A-Z0-9]{1,9}-[0-9]+|nojira)\]\[(feat|fix|chore|docs|test)\]'
-          if ! echo "$PR_TITLE" | grep -qE "$NEW_FORMAT|$LEGACY_FORMAT"; then
+          if ! grep -qE "$NEW_FORMAT|$LEGACY_FORMAT" <<<"$PR_TITLE"; then
             echo "ERROR: PR title must match: type(PROJECT-123): description  (or type: description for no-issue work)"
             echo "Valid types: feat, fix, chore, docs, test"
             exit 1
@@ -47,8 +52,8 @@ jobs:
 
           # No-issue PRs: legacy [nojira] prefix, or conventional title without a scope.
           # An issue-linked branch must not bypass branch/key/label checks via a scopeless title.
-          if echo "$PR_TITLE" | grep -qE '^\[nojira\]|^(feat|fix|chore|docs|test)!?: '; then
-            if echo "$PR_BRANCH" | grep -qE '^(feat|fix|chore|docs|test)/[A-Z][A-Z0-9]{1,9}-[0-9]+-'; then
+          if grep -qE '^\[nojira\]|^(feat|fix|chore|docs|test)!?: ' <<<"$PR_TITLE"; then
+            if grep -qE '^(feat|fix|chore|docs|test)/[A-Z][A-Z0-9]{1,9}-[0-9]+-' <<<"$PR_BRANCH"; then
               echo "ERROR: branch $PR_BRANCH is issue-linked - title must carry the issue key as scope, e.g. type(KEY-N): description"
               exit 1
             fi
@@ -57,39 +62,45 @@ jobs:
           fi
 
           ISSUE_REF_REGEX='(closes|fixes|resolves)\s+#[0-9]+'
-          if ! echo "$PR_BODY" | grep -qiE "$ISSUE_REF_REGEX"; then
+          if ! grep -qiE "$ISSUE_REF_REGEX" <<<"$PR_BODY"; then
             echo "ERROR: PR body must include 'Closes #<number>', 'Fixes #<number>', or 'Resolves #<number>' to auto-close the linked issue"
             exit 1
           fi
 
-          ISSUE_NUM=$(echo "$PR_BODY" | grep -oiE "$ISSUE_REF_REGEX" | head -1 | grep -oE '[0-9]+')
-          if echo "$PR_TITLE" | grep -qE "$LEGACY_FORMAT"; then
-            ISSUE_KEY=$(echo "$PR_TITLE" | grep -oE '^\[[A-Z][A-Z0-9]{1,9}-[0-9]+\]' | tr -d '[]')
-            PR_TYPE=$(echo "$PR_TITLE" | grep -oE '\]\[(feat|fix|chore|docs|test)\]' | tr -d '[]')
+          # No `| head -1` and no `echo |`: the reader stops early, the writer gets SIGPIPE,
+          # and pipefail turns that into a failed check on a long text (#1208).
+          ISSUE_REFS=$(grep -oiE "$ISSUE_REF_REGEX" <<<"$PR_BODY")
+          ISSUE_NUM="${ISSUE_REFS%%$'\n'*}"
+          ISSUE_NUM="${ISSUE_NUM//[!0-9]/}"
+          if grep -qE "$LEGACY_FORMAT" <<<"$PR_TITLE"; then
+            ISSUE_KEY=$(grep -oE '^\[[A-Z][A-Z0-9]{1,9}-[0-9]+\]' <<<"$PR_TITLE" | tr -d '[]')
+            PR_TYPE=$(grep -oE '\]\[(feat|fix|chore|docs|test)\]' <<<"$PR_TITLE" | tr -d '[]')
           else
-            ISSUE_KEY=$(echo "$PR_TITLE" | grep -oE '\([A-Z][A-Z0-9]{1,9}-[0-9]+\)' | head -1 | tr -d '()')
-            PR_TYPE=$(echo "$PR_TITLE" | grep -oE '^(feat|fix|chore|docs|test)')
+            TITLE_KEYS=$(grep -oE '\([A-Z][A-Z0-9]{1,9}-[0-9]+\)' <<<"$PR_TITLE")
+            ISSUE_KEY="${TITLE_KEYS%%$'\n'*}"
+            ISSUE_KEY="${ISSUE_KEY//[()]/}"
+            PR_TYPE=$(grep -oE '^(feat|fix|chore|docs|test)' <<<"$PR_TITLE")
           fi
 
-          if ! echo "$PR_BRANCH" | grep -qE '^(feat|fix|chore|docs|test)/[A-Z][A-Z0-9]{1,9}-[0-9]+-[a-z0-9][a-z0-9-]*$'; then
+          if ! grep -qE '^(feat|fix|chore|docs|test)/[A-Z][A-Z0-9]{1,9}-[0-9]+-[a-z0-9][a-z0-9-]*$' <<<"$PR_BRANCH"; then
             echo "ERROR: branch must match <type>/<PROJECT>-<issue-number>-<slug>"
             exit 1
           fi
 
-          BRANCH_KEY=$(echo "$PR_BRANCH" | grep -oE '[A-Z][A-Z0-9]{1,9}-[0-9]+')
+          BRANCH_KEY=$(grep -oE '[A-Z][A-Z0-9]{1,9}-[0-9]+' <<<"$PR_BRANCH")
           if [ "$BRANCH_KEY" != "$ISSUE_KEY" ]; then
             echo "ERROR: branch issue key ($BRANCH_KEY) must match PR title issue key ($ISSUE_KEY)"
             exit 1
           fi
 
           ISSUE_DATA=$(gh issue view "$ISSUE_NUM" --json state,labels)
-          ISSUE_STATE=$(echo "$ISSUE_DATA" | jq -r '.state')
+          ISSUE_STATE=$(jq -r '.state' <<<"$ISSUE_DATA")
           if [ "$ISSUE_STATE" = "CLOSED" ]; then
             echo "Linked issue is closed: #$ISSUE_NUM"
             exit 1
           fi
 
-          if echo "$ISSUE_DATA" | jq -e 'any(.labels[].name; . == "status:needs-info")' >/dev/null; then
+          if jq -e 'any(.labels[].name; . == "status:needs-info")' <<<"$ISSUE_DATA" >/dev/null; then
             echo "ERROR: linked issue #$ISSUE_NUM is labeled status:needs-info"
             exit 1
           fi
@@ -102,7 +113,7 @@ jobs:
             test) EXPECTED_LABEL="test" ;;
           esac
 
-          if ! echo "$ISSUE_DATA" | jq -e --arg label "$EXPECTED_LABEL" 'any(.labels[].name; . == $label)' >/dev/null; then
+          if ! jq -e --arg label "$EXPECTED_LABEL" 'any(.labels[].name; . == $label)' <<<"$ISSUE_DATA" >/dev/null; then
             echo "ERROR: PR type '$PR_TYPE' does not match linked issue label '$EXPECTED_LABEL'"
             exit 1
           fi
@@ -122,7 +133,7 @@ jobs:
           # unfilled `<!-- ... -->` placeholder starts with `<`, so it fails.
           missing=""
           for key in Reuse Docs; do
-            if ! printf '%s\n' "$PR_BODY" | grep -qE "^${key}:[[:space:]]*[^<[:space:]]"; then
+            if ! grep -qE "^${key}:[[:space:]]*[^<[:space:]]" <<<"$PR_BODY"; then
               missing="$missing $key:"
             fi
           done

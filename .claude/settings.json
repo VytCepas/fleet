@@ -11,6 +11,20 @@
       "Read(**/.env.production)",
       "Read(**/.env.prod)",
       "Read(**/.env.staging)",
+      "Read(**/.env.development)",
+      "Read(**/.env.dev)",
+      "Read(**/.env.test)",
+      "Read(**/.env.testing)",
+      "Read(**/.env.ci)",
+      "Read(**/.env.preview)",
+      "Read(**/.env.qa)",
+      "Read(**/.env.uat)",
+      "Read(**/.env.stage)",
+      "Read(**/.env.docker)",
+      "Read(**/.env.secret)",
+      "Read(**/.env.secrets)",
+      "Read(**/*.tfstate)",
+      "Read(**/*.tfstate.*)",
       "Read(**/.envrc)",
       "Read(**/*.env)",
       "Read(**/*.env.local)",
@@ -40,6 +54,14 @@
       "Read(**/.npmrc)"
     ]
   },
+  "sandbox": {
+    "enabled": true,
+    "allowUnsandboxedCommands": false,
+    "filesystem": {
+      "allowRead": ["./.env.example", "./**/.env.example"],
+      "allowWrite": ["~/.cache/uv"]
+    }
+  },
   "statusLine": {
     "type": "command",
     "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/hooks/statusline.sh"
@@ -53,7 +75,7 @@
     },
     "project-init": {
       "source": {
-        "source": "github", "repo": "VytCepas/project-init"
+        "source": "github", "repo": "VytCepas/yard"
       }
     }
   },

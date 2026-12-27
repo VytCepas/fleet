@@ -1,3 +1,9 @@
+---
+kind: decision-record
+owner: @VytCepas
+status: accepted
+---
+
 # ADR-005: Cloud actions are a control plane, not a data plane
 
 - Status: accepted

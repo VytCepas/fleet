@@ -12,6 +12,7 @@
 #   id    one lowercase word, no hyphen: an English word or a technical one in common use
 #   note  why it is accepted when it is not plain English, or -
 id	note
+id	-
 aa	-
 ab	-
 abbreviation	-
@@ -243,6 +244,7 @@ arch	-
 archetypes	-
 archify	tool, product or format name
 architecture	-
+architectures	-
 archive	-
 archived	-
 are	-
@@ -505,6 +507,7 @@ bridges	-
 brief	-
 briefed	-
 briefing	-
+briefs	-
 brings	-
 broad	-
 broader	-
@@ -713,6 +716,7 @@ cliff	-
 climb	-
 climbing	-
 clint	-
+clipboard	-
 clock	-
 clone	-
 cloned	-
@@ -1067,6 +1071,7 @@ deciding	-
 decision	-
 decisions	-
 decisive	-
+deck	-
 declaration	-
 declarations	-
 declare	-
@@ -1704,6 +1709,7 @@ filters	-
 final	-
 finally	-
 find	-
+findability	information-architecture term: how easily a reader finds an item (standards/knowledge-base.md, harbor#1501)
 findable	-
 finding	-
 findings	-
@@ -2112,7 +2118,6 @@ hypothetical	-
 iac	infrastructure as code; standard technical acronym in common use
 iam	Identity and Access Management; standard technical acronym in common use
 iceberg	-
-id	-
 idea	-
 ideal	-
 ideas	-
@@ -2411,6 +2416,7 @@ leaked	-
 leaks	-
 learn	-
 learned	-
+learner	-
 learning	-
 learnings	-
 learns	-
@@ -2498,6 +2504,7 @@ lists	-
 literal	-
 literally	-
 literals	-
+lithuanian	-
 little	-
 live	-
 lived	-
@@ -3051,6 +3058,7 @@ pairs	-
 palette	-
 pandectes	vendor or platform the estate integrates (azimuth standard/vendors); tool, product or format name
 pandora	-
+pane	-
 panel	-
 panels	-
 paper	-
@@ -3101,7 +3109,9 @@ pay	-
 paying	-
 payload	-
 payments	-
+payroll	-
 pays	-
+pedagogy	-
 peeled	-
 peeler	-
 peeling	-
@@ -3263,6 +3273,7 @@ preflight	-
 premise	-
 prepare	-
 prepared	-
+prereqs	the issue's own name for bin/member-prereqs.sh and its list
 prerequisite	-
 prerequisites	-
 prescribes	-
@@ -3612,6 +3623,7 @@ rehearse	-
 reinstall	-
 reinstalling	-
 reinvent	-
+reject	-
 rejected	-
 rejects	-
 rel	-
@@ -4202,6 +4214,7 @@ spiritual	-
 split	-
 splits	-
 splitting	-
+spoke	-
 sponsors	-
 spontaneous	-
 spool	-
@@ -4351,6 +4364,7 @@ surfaced	-
 surfaces	-
 surgery	-
 surprises	-
+surroundings	-
 survey	-
 surveyed	-
 survivable	-
@@ -4669,6 +4683,7 @@ unchanged	-
 unchecked	-
 uncited	-
 unclassified	-
+unclaused	-
 uncle	-
 unclear	-
 uncomfortable	-
@@ -4720,6 +4735,7 @@ unmeasured	-
 unmerged	-
 unmodelled	-
 unmodified	-
+unnamed	-
 unnecessary	-
 unpinned	-
 unpopular	-
@@ -4777,6 +4793,7 @@ upper	-
 uppercase	-
 ups	-
 upstream	-
+upterm	a terminal sharing tool, used for remote support (harbor#1278)
 urls	-
 us	-
 usable	-
@@ -4919,6 +4936,7 @@ weaker	-
 weakness	-
 wearing	-
 web	-
+webmcp	the browser API through which a page registers tools for agents (navigator.modelContext); the pinned playwright-cli's own verb names
 wedge	-
 wedged	-
 week	-
@@ -4996,6 +5014,7 @@ workload	-
 workloads	-
 worklog	-
 works	-
+workshop	-
 worktrees	-
 world	-
 worse	-
@@ -5040,3 +5059,10 @@ zero	-
 zip	-
 zone	-
 zones	-
+flake	-
+flakes	-
+rescore	re-score saved eval logs with the current scorers (evals/quality, harbor#1853)
+invoice	-
+discount	-
+refunds	-
+popup	-

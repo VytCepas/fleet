@@ -1,3 +1,9 @@
+---
+kind: decision-record
+owner: @VytCepas
+status: accepted
+---
+
 # ADR-004: One view-model behind every interface surface
 
 - Status: accepted

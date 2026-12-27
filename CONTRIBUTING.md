@@ -2,7 +2,7 @@
 
 Cross-project orchestration layer for agentic development
 
-This project was scaffolded with [project-init](https://github.com/VytCepas/project-init): agent
+This project was scaffolded with [project-init](https://github.com/VytCepas/yard): agent
 instructions live in [AGENTS.md](AGENTS.md) (canonical; `CLAUDE.md`
 redirects there), and the conventions below bind humans and
 coding agents alike. Claude Code gets deterministic enforcement (hooks);

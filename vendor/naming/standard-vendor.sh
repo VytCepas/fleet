@@ -2,7 +2,8 @@
 # standard-vendor.sh (harbor#967 item 4, decision harbor#1002) — vendors the naming package into a repo.
 #
 #   sh bin/standard-vendor.sh <repo>            write <repo>/vendor/naming/: lint-name.sh, lint-renderer.sh, standard-register.sh, library-log.sh,
-#                                               registry/*.tsv and MANIFEST.tsv (header + one row per file)
+#                                               registry/*.tsv, the vendored standards (code-design.md) and MANIFEST.tsv
+#                                               (header + one row per file); kit.tsv's vendored=yes rows decide the list
 #   sh bin/standard-vendor.sh --check <repo>    report drift from harbor; writes nothing
 #   sh vendor/naming/standard-vendor.sh --check --offline <repo>
 #                                               a workload's CI, with no harbor: every vendored file against its own

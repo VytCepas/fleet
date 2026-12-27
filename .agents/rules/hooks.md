@@ -1,5 +1,5 @@
 ---
-description: Hook reference — what each hook does and how to invoke manually
+description: Hook reference — where the hook list is and how to invoke manually
 globs: [".agents/settings.json", ".agents/hooks/**"]
 alwaysApply: false
 ---
@@ -7,13 +7,8 @@ alwaysApply: false
 ## Hooks in this project
 
 All hooks fire automatically — do not invoke them manually in normal flow.
-
-| Hook | Event | Trigger |
-|---|---|---|
-| `admission-github-command.sh` | PreToolUse | Bash — steers agents toward lifecycle scripts |
-| `pre-commit-gate.sh` | PreToolUse | Bash containing `git commit` |
-| `post-edit-lint.sh` | PostToolUse | Edit / Write / MultiEdit |
-| `workflow-state-reminder.sh` | UserPromptSubmit | injects workflow lifecycle context |
+`.agents/CAPABILITIES.md` lists each one with its event; it is generated, so it
+is not copied here.
 
 Security enforcement is agent-agnostic (ADR-007), not a Claude hook:
 secret scanning runs as a git pre-commit hook (gitleaks) plus a CI
@@ -27,4 +22,4 @@ just lint                                # the same gate the hooks enforce
 # (with --no-plugin scaffolds the hook scripts live in .agents/hooks/)
 ```
 
-Do not read hook scripts to understand their logic — descriptions above are sufficient. Only open a hook file if you are modifying it. To add a new hook, run the `add-hook` skill.
+Do not read hook scripts to understand their logic. Only open a hook file if you are modifying it. To add a new hook, run the `add-hook` skill.

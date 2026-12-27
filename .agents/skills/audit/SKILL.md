@@ -1,15 +1,15 @@
 ---
 name: audit
-description: Full project health audit — scans hooks, skills, scripts, rules, CI config, docs, and GitHub workflow for inconsistencies, broken references, and common mistakes. Creates a GitHub issue with findings and optionally starts fixing them.
+description: Full project health audit of hooks, skills, scripts, rules, CI, docs and GitHub workflow. Reports findings; files an issue or fixes them only when asked.
 when_to_use: Use when the user says "audit the project", "health check", "scan for issues", "hardening pass", or "review everything".
-argument-hint: "[--fix]"
+argument-hint: "[--issue] [--fix]"
 allowed-tools: Bash(git *) Bash(gh *) Bash(stat *) Bash(file *) Bash(head *) Read Write Edit Glob Grep
 effort: high
 context: fork
 agent: general-purpose
 ---
 
-Run a comprehensive project health audit. Create a GitHub issue with all findings. If `$ARGUMENTS` contains `--fix`, also fix the issues and open a PR.
+Run a comprehensive project health audit and report the findings. An audit changes nothing: file a GitHub issue only if asked (`--issue`), and fix only with `--fix`, which also files the issue and opens a PR.
 
 ## Phase 1 — Inventory
 
@@ -78,14 +78,14 @@ For every SKILL.md in `.agents/skills/*/`:
 
 1. **project-init.md** — every script, skill, command, hook, and agent listed in the Tools table must exist on disk
 2. **scripts/README.md** — every script in the directory should be documented
-3. **rules/hooks.md** (if present) — every hook listed must exist; every existing hook must be listed
+3. **rules/hooks.md** (if present) — every hook it names must exist; the full list is generated in `.agents/CAPABILITIES.md`, so a hook missing here is no finding
 4. **Commit format** — verify that project-init.md, copilot-instructions.md, conventions.md, and config.yaml all agree on the commit/PR format (`type(KEY-N):`, ADR-006)
 
 ### 2.7 CI workflow validation
 
 1. **Language match** — CI commands must match the project language from config.yaml:
    - Python: `uv run ruff`, `uv run pytest`
-   - Node: `bun run lint`, `bun test`
+   - Node: `just lint`, `just test`
    - Go: `golangci-lint run`, `go test`
    - None: no lint/test steps expected
 2. **PR validation workflow** — if `validate-pr.yml` exists, check its title regex matches the format in project-init.md
@@ -121,9 +121,11 @@ Compile findings into a structured report:
 <full checklist with [PASS]/[WARN]/[FAIL] markers>
 ```
 
-## Phase 4 — Create issue
+## Phase 4 — Create issue (only when asked)
 
-Create a GitHub issue using the project's lifecycle script:
+Without `--issue`, `--fix` or a request for an issue, stop here: return the report and offer to file it.
+
+Otherwise create a GitHub issue using the project's lifecycle script:
 
 ```bash
 .agents/scripts/create-issue.sh chore "Project audit findings" \
@@ -144,4 +146,4 @@ If `$ARGUMENTS` contains `--fix`:
 3. Run lint and tests after fixes.
 4. Push and finish: `.agents/scripts/finish-pr.sh <n>`
 
-If `--fix` is not specified, stop after Phase 4 and report the issue number.
+If an issue was filed and `--fix` is not specified, stop after Phase 4 and report its number.

@@ -37,7 +37,7 @@
 #   --base <ref>        the base for --changed, --added and name.exemption-grow (default: $HARBOR_CI_BASE or origin/main)
 #   --today YYYY-MM-DD  the date alias and exemption expiry is judged against (default: $HARBOR_LINT_TODAY, else today in UTC, D-51)
 #   --exemptions-base <file>   the base exemptions.tsv for name.exemption-grow (default: read from git)
-#   HARBOR_SCOPE_PRIVATE=<dir>  the private layer whose terms.tsv overlays client and system terms (D-85; default: $PORT_ROOT/harbor-private)
+#   HARBOR_SCOPE_PRIVATE=<dir>  the private layer whose terms.tsv overlays client, system, org and vendor terms (D-85; default: $PORT_ROOT/harbor-private)
 #   <root>/naming-words.tsv, <root>/naming-families.tsv   the repo overlay (harbor#967): a repo's own words and families,
 #                               in words.tsv's and terms.tsv's row shape, read from the judged root and never from a root
 #                               that holds standards/naming/ (standards/naming.md §14)
@@ -121,6 +121,8 @@ if [ "$VENDORED" = 1 ] && [ -z "$ROOT" ]; then ROOT="$HERE/../.."; fi
 ROOT="${ROOT:-$(CDPATH='' cd -- "$HERE/.." && pwd)}"
 ROOT="$(CDPATH='' cd -- "$ROOT" 2>/dev/null && pwd)" || { log_fail "no such root: $ROOT"; log_fix "sh $SELF --root <dir>"; log_end || :; exit 2; }
 if [ -z "$REG" ] && [ "$VENDORED" = 1 ] && [ ! -f "$ROOT/standards/naming/registers.tsv" ]; then REG="$HERE/registry"; fi
+# A member laptop's managed bin is flat (contracts/member-files.txt): the registry sits beside this file (harbor#978).
+if [ -z "$REG" ] && [ -f "$HERE/harbor-member-mode" ] && [ -f "$HERE/registers.tsv" ] && [ ! -f "$ROOT/standards/naming/registers.tsv" ]; then REG="$HERE"; fi
 REG="${REG:-$ROOT/standards/naming}"
 TODAY="${TODAY:-${HARBOR_LINT_TODAY:-$(date -u +%Y-%m-%d)}}"   # D-51: UTC for every date; the env pins it for a caller that cannot pass --today
 case "$TODAY" in [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; *)
@@ -160,7 +162,9 @@ PRIV="${HARBOR_SCOPE_PRIVATE:-${PORT_ROOT:-$HOME/port}/harbor-private}/terms.tsv
 [ "$ACTION" != self-test ] || { HARBOR_SCOPE_PRIVATE="$T/no-private"; export HARBOR_SCOPE_PRIVATE; }
 [ -z "$PRIV" ] || [ -r "$PRIV" ] || { log_fail "the private overlay $PRIV is not readable — nothing was judged"; log_fix "ls -l $PRIV"; log_end || :; exit "$UNCHECKED"; }
 # A pack's system terms (harbor#950): <config dir>/terms.d/<repo-id>.tsv, written by bin/pack.sh install, read with the
-# private overlay's rules and class `system` only, so a workload registers its own systems and core names none.
+# private overlay's rules and class `system` only, so a workload registers its own systems and core names none. Class `org`
+# and `vendor` too (harbor#978): the company's own org, the <ORG> of a vendor-side credential name, and the workload's
+# platforms, the <service> of a secret ref, are workload or hub config, never core (lint.domain).
 PACKT=""
 # --self-test's fixture runs are children of this one: they inherit an empty config dir, as they inherit no private root.
 [ "$ACTION" != self-test ] || { CLAUDE_CONFIG_DIR="$T/no-config"; export CLAUDE_CONFIG_DIR; }
@@ -202,7 +206,7 @@ case "$ACTION" in tree|changed|added) [ -f "$ROOT/standards/naming/registers.tsv
 _rg="$(reg_file registers.tsv)"
 [ -r "$_rg" ] || { log_fail "the registry has no readable registers.tsv — nothing was judged"; log_fix "ls $REG"; log_end || :; exit "$UNCHECKED"; }
 FILES="$(awk -F'\t' '/^#/ || /^[ \t]*$/ { next } !h++ { next } $2 ~ /^[a-z][a-z0-9-]*\.tsv$/ && !s[$2]++ { printf "%s ", $2 }' "$_rg")"
-for _f in terms.tsv aliases.tsv exemptions.tsv controls.tsv surfaces.tsv kinds.tsv repo-kinds.tsv registers.tsv renames.tsv words.tsv; do
+for _f in terms.tsv aliases.tsv exemptions.tsv controls.tsv surfaces.tsv kinds.tsv repo-kinds.tsv registers.tsv renames.tsv words.tsv label-axes.tsv; do
   case " $FILES " in *" $_f "*) ;; *)
     log_fail "registers.tsv has no row naming $_f, which the judge reads — nothing was judged"
     log_fix "add its row to $REL_REG/registers.tsv (id, file, select, census, note)"; log_end || :; exit "$UNCHECKED" ;;
@@ -236,7 +240,7 @@ function selfpath(s) {
 # An overlay finding is always block: a malformed private layer must not read as clean, even under --check (D-85).
 function emitb(rule, subject, msg) { if ((rule SUBSEP subject) in DONE) return; DONE[rule SUBSEP subject] = 1; print "F", rule, "block", subject, msg }
 function emitw(rule, subject, msg) { if ((rule SUBSEP subject) in DONE) return; DONE[rule SUBSEP subject] = 1; print "F", rule, "warn", subject, msg }
-function regrule(r) { return r ~ /^name\.(registry-|exemption-|alias-expired|control-|surface-)/ || r ~ /^standard\.(register-declared|reference-resolves|seam-registered|version-registered|env-registered|script-registered)$/ }
+function regrule(r) { return r ~ /^name\.(registry-|exemption-|alias-expired|rename-closing|control-|surface-)/ || r ~ /^standard\.(register-declared|reference-resolves|seam-registered|version-registered|env-registered|script-registered)$/ }
 function emit(rule, subject, msg,   k, e) {
   if (mode == "check" && regrule(rule) && surface != "registry") return
   if (mode == "registry" && !regrule(rule)) return
@@ -252,7 +256,7 @@ function exempt(rule, subject,   k, i, b, b2) {
   if (selfpath(subject)) return ""
   k = rule SUBSEP subject
   if (k in EXACT) return EXACT[k]
-  if (subject in RENWIN) return RENWIN[subject]   # an env name in its dual-read window (renames.tsv, harbor#961 W5)
+  if (subject in RENWIN) { RENUSED[subject] = 1; return RENWIN[subject] }   # an env name in its dual-read window (renames.tsv, harbor#961 W5); RENUSED: still in the tree, so the window is open work
   for (i = 1; i <= NPRE; i++) if ((PRER[i] == rule || PRER[i] == "*") && index(subject, PRES[i]) == 1) return PREI[i]
   b = base(subject); b2 = b; sub(/\.tmpl$/, "", b2)
   for (i = 1; i <= NGLOB; i++) if ((GLR[i] == rule || GLR[i] == "*") && (b ~ GLB[i] || b2 ~ GLB[i])) return GLI[i]
@@ -360,11 +364,24 @@ function slotclass(nm,   n) {
   if (n == "family-or-domain") return "family|domain"
   if (n == "verb") return "verb"
   if (n == "system" || n == "repo") return "system"
-  if (n == "object" || n == "subject" || n == "aspect" || n == "name" || n == "id" || n == "ext") return "free"
+  if (n == "service" || n == "platform") return "vendor"
+  if (n == "org") return "org"
+  if (n == "object" || n == "subject" || n == "aspect" || n == "name" || n == "id" || n == "ext" || n == "identity" || n == "purpose" || n == "client") return "free"
   return "?"
 }
+# How a slot is spelled (harbor#978): <REPO> in capitals, <Platform> as the pref of the term (its display spelling, a free
+# slot each word capitalised), <family> as the term id. A capitalised slot is what lets a name carry spaces and brands.
+function slotcase(tv) { return (tv == toupper(tv)) ? "U" : ((substr(tv, 1, 1) == toupper(substr(tv, 1, 1))) ? "D" : "L") }
+function dispkey(v) { v = tolower(v); gsub(/ /, "-", v); return v }
+function pkload(   k, KP) {   # PK[class, dispkey(pref)] = id, for the classes a display slot takes
+  if (PK_LOADED) return
+  for (k in IS) { split(k, KP, SUBSEP); if ((KP[1] == "vendor" || KP[1] == "org") && (KP[2] in PREF) && PREF[KP[2]] != "" && PREF[KP[2]] != "-") PK[KP[1], dispkey(PREF[KP[2]])] = KP[2] }
+  PK_LOADED = 1
+}
+function dispof(id) { return ((id in PREF) && PREF[id] != "" && PREF[id] != "-") ? PREF[id] : id }
+function capwords(v, J,   n, A, i, o) { n = split(v, A, "-"); o = ""; for (i = 1; i <= n; i++) o = o (i > 1 ? J : "") toupper(substr(A[i], 1, 1)) substr(A[i], 2); return o }
 function tcompile(sid, t,   i, c, lit, nm, j, n, opt, k, grp) {
-  n = 0; lit = ""; opt = 0; grp = 0; TJ[sid] = (t ~ /_/) ? "_" : "-"; TERR[sid] = ""
+  n = 0; lit = ""; opt = 0; grp = 0; TJ[sid] = (t ~ /_/) ? "_" : ((t ~ / /) ? " " : "-"); TERR[sid] = ""
   for (i = 1; i <= length(t); i++) {
     c = substr(t, i, 1)
     if (c == "<") {
@@ -382,7 +399,7 @@ function tcompile(sid, t,   i, c, lit, nm, j, n, opt, k, grp) {
   if (lit != "") { n++; TK[sid, n] = "L"; TV[sid, n] = lit; TO[sid, n] = opt }
   NTK[sid] = n; TEXT[sid] = (n > 0 && TK[sid, n] == "S" && tolower(TV[sid, n]) == "ext")
   for (k = 1; k <= n; k++) {
-    if (TK[sid, k] == "S" && slotclass(TV[sid, k]) == "?") { TERR[sid] = "the slot <" TV[sid, k] "> is not a slot (family verb system family-or-domain object subject aspect name id ext)"; return }
+    if (TK[sid, k] == "S" && slotclass(TV[sid, k]) == "?") { TERR[sid] = "the slot <" TV[sid, k] "> is not a slot (family verb system family-or-domain service platform org object subject aspect name id ext identity purpose client)"; return }
     if (TK[sid, k] == "S" && k < n && TK[sid, k + 1] == "S" && !TO[sid, k + 1]) { TERR[sid] = "two slots with no literal between them: <" TV[sid, k] "><" TV[sid, k + 1] ">"; return }
   }
 }
@@ -390,12 +407,15 @@ function slotok(cls, cand, sid,   ctx) {
   if (cls == "family") return (("family" SUBSEP cand) in IS)
   if (cls == "family|domain") return ((("family" SUBSEP cand) in IS) || (("domain" SUBSEP cand) in IS))
   if (cls == "verb") return (("verb" SUBSEP cand) in IS)
+  if (cls == "vendor") return (("vendor" SUBSEP cand) in IS)
+  # The org of a box is a private-overlay term (D-85); once one is registered, the core placeholder stops counting.
+  if (cls == "org") return NORGOV ? (cand in ORGOV) : (("org" SUBSEP cand) in IS)
   ctx = (sid == "env") ? "env-prefix" : sid
   return ((("system" SUBSEP cand) in IS) || ((cand in AL) && allowed(cand, ctx)))
 }
 function clsname(cls) { return (cls == "family|domain") ? "family or domain" : cls }
 # "" when s (lowercase) parses, else why not. VAL[<slot>] holds each slot. upto = a slot name: stop after it.
-function tmatch(sid, s, upto,   n, i, j, k, p, e, nm, cls, nx, optend, lit, seg, W, nw, kmax, cand, found, J, a, bb, R, c, tail, vn, len, gend, take) {
+function tmatch(sid, s, upto,   n, i, j, k, p, e, nm, cls, nx, optend, lit, seg, W, nw, kmax, cand, found, J, a, bb, R, c, tail, vn, len, gend, take, dc) {
   delete VAL
   if (!(sid in TJ)) return "surfaces.tsv has no grammar for " q(sid)
   if (TERR[sid] != "") return TERR[sid]
@@ -405,13 +425,13 @@ function tmatch(sid, s, upto,   n, i, j, k, p, e, nm, cls, nx, optend, lit, seg,
     if (TO[sid, i]) {
       if (i > gend) {   # a group no free slot has consumed: taken when the name carries its first literal
         gend = i; while (gend + 1 <= n && TO[sid, gend + 1] == TO[sid, i]) gend++
-        take = (p <= length(s) && TK[sid, i] == "L" && substr(s, p, length(TV[sid, i])) == TV[sid, i])
+        take = (p <= length(s) && TK[sid, i] == "L" && substr(s, p, length(TV[sid, i])) == tolower(TV[sid, i]))
       }
       if (!take) continue
     }
     if (TK[sid, i] == "L") {
-      lit = TV[sid, i]
-      if (substr(s, p, length(lit)) != lit) return "expected " q(lit) " at " q(substr(s, p) == "" ? "the end" : substr(s, p))
+      lit = tolower(TV[sid, i])   # s is lowercase; a literal spelled in capitals (" API ") is matched as such and rendered as written
+      if (substr(s, p, length(lit)) != lit) return "expected " q(TV[sid, i]) " at " q(substr(s, p) == "" ? "the end" : substr(s, p))
       p += length(lit); continue
     }
     nm = tolower(TV[sid, i]); cls = slotclass(nm)
@@ -425,18 +445,21 @@ function tmatch(sid, s, upto,   n, i, j, k, p, e, nm, cls, nx, optend, lit, seg,
       seg = substr(s, p, R - p)
       nw = split(seg, W, J)
       if (nw == 0) return "no " nm " in " q(s)
-      kmax = (cls == "system") ? nw : 1
+      dc = slotcase(TV[sid, i]); if (dc == "D") pkload()
+      kmax = (cls == "system" || dc == "D") ? nw : 1   # a display spelling may be several words (OpenAI Ads)
       found = 0
       for (k = kmax; k >= 1 && !found; k--) {
         cand = W[1]; for (a = 2; a <= k; a++) cand = cand "-" W[a]
-        if (slotok(cls, cand, sid)) { found = 1; VAL[nm] = cand; len = k - 1; for (a = 1; a <= k; a++) len += length(W[a]) }
+        if (dc == "D") { if (((cls SUBSEP cand) in PK) && slotok(cls, PK[cls, cand], sid)) { found = 1; VAL[nm] = PK[cls, cand] } }
+        else if (slotok(cls, cand, sid)) { found = 1; VAL[nm] = cand }
+        if (found) { len = k - 1; for (a = 1; a <= k; a++) len += length(W[a]) }
       }
       if (!found) return q(W[1]) " is not a registered " clsname(cls)
       p += len
     } else {
       if (nx == 0) e = length(s) + 1
       else {
-        lit = TV[sid, nx]
+        lit = tolower(TV[sid, nx])
         if (nx == n) { e = length(s) - length(lit) + 1; if (e < p || substr(s, e) != lit) return "expected " q(lit) " at the end" }
         else { a = index(substr(s, p), lit); if (a == 0) return "expected " q(lit); e = p + a - 1 }
       }
@@ -450,7 +473,7 @@ function tmatch(sid, s, upto,   n, i, j, k, p, e, nm, cls, nx, optend, lit, seg,
       if (index(seg, "/")) return "the " nm " " q(seg) " has an extra path segment"
       if (nm == "ext" && (index(seg, ".") || seg !~ /^[a-z0-9]+$/)) return "the extension " q(seg) " is not one lowercase element"
       if ((nm == "subject" || nm == "aspect") && !kebab(seg)) return "the " nm " " q(seg) " is not lowercase kebab"
-      VAL[nm] = seg; if (J == "_") gsub(/_/, "-", VAL[nm])
+      VAL[nm] = seg; if (J == "_") gsub(/_/, "-", VAL[nm]); if (J == " ") gsub(/ /, "-", VAL[nm])
       p = e; i = optend
     }
     if (upto != "" && nm == upto) {
@@ -479,17 +502,23 @@ function trender(sid, V,   n, i, g, out, nm, v, ok, k, J, part) {
       for (k = i; k <= g; k++) if (TK[sid, k] == "S" && !(tolower(TV[sid, k]) in V)) ok = 0
       if (ok) for (k = i; k <= g; k++) {
         if (TK[sid, k] == "L") part = part TV[sid, k]
-        else { nm = tolower(TV[sid, k]); v = V[nm]; gsub(/-/, J, v); part = part ((TV[sid, k] == toupper(TV[sid, k])) ? toupper(v) : v) }
+        else { nm = tolower(TV[sid, k]); part = part tspell(sid, TV[sid, k], V[nm]) }
       }
       out = out part; i = g; continue
     }
     if (TK[sid, i] == "L") { out = out TV[sid, i]; continue }
     nm = tolower(TV[sid, i])
     if (!(nm in V)) { RERR = "the slot <" nm "> has no value"; return "" }
-    v = V[nm]; gsub(/-/, J, v)
-    out = out ((TV[sid, i] == toupper(TV[sid, i])) ? toupper(v) : v)
+    out = out tspell(sid, TV[sid, i], V[nm])
   }
   return out
+}
+# one slot value as the template spells the slot: capitals, the display spelling, or the id joined by the grammar joiner
+function tspell(sid, tv, v,   c) {
+  c = slotcase(tv)
+  if (c == "D") return (slotclass(tv) == "free") ? capwords(v, TJ[sid]) : dispof(v)
+  gsub(/-/, TJ[sid], v)
+  return (c == "U") ? toupper(v) : v
 }
 # ── harbor#1259: the validators, rendered from the same compiled grammar (tcompile) and term sets (slotok) ──
 # A validator is an allowlist of shape and family, never a second parser: a registered slot is the words slotok
@@ -506,11 +535,14 @@ function valts(sid, cls, up,   k, KP, n, m, i, j, w, t, ctx, J, out, seen) {   #
   for (k in IS) {
     split(k, KP, SUBSEP)
     if ((KP[1] == "family" && (cls == "family" || cls == "family|domain")) || (KP[1] == "domain" && cls == "family|domain") \
-        || (KP[1] == "verb" && cls == "verb") || (KP[1] == "system" && cls == "system")) WL[++n] = KP[2]
+        || (KP[1] == "verb" && cls == "verb") || (KP[1] == "system" && cls == "system") || (KP[1] == "vendor" && cls == "vendor") \
+        || (KP[1] == "org" && cls == "org" && slotok("org", KP[2], sid))) WL[++n] = KP[2]
   }
   if (cls == "system") for (k in AL) if (allowed(k, ctx)) WL[++n] = k
   for (i = 1; i <= n; i++) {
-    w = WL[i]; gsub(/-/, J, w); if (up) w = toupper(w)
+    w = WL[i]
+    if (up == "D") w = dispof(w)
+    else { gsub(/-/, J, w); if (up) w = toupper(w) }
     if (!(w in seen)) { seen[w] = 1; VW[++m] = w }
   }
   if (m == 0) { VERR = "no term of class " cls " (the grammar of " sid " needs one)"; return "" }
@@ -521,12 +553,12 @@ function valts(sid, cls, up,   k, KP, n, m, i, j, w, t, ctx, J, out, seen) {   #
 function vslot(sid, nm, up,   J, w) {   # one slot: its words, or a free word-run joined by the surface joiner
   J = TJ[sid]
   if (slotclass(nm) != "free") return valts(sid, slotclass(nm), up)
-  w = up ? "[A-Z][A-Z0-9]*" : "[a-z][a-z0-9]*"
+  w = (up == "D") ? "[A-Z0-9][A-Za-z0-9]*" : (up ? "[A-Z][A-Z0-9]*" : "[a-z][a-z0-9]*")
   return (nm == "ext") ? w : w "(" J w ")*"
 }
 function vtok(sid, i) {
   if (TK[sid, i] == "L") return vlit(TV[sid, i])
-  return vslot(sid, tolower(TV[sid, i]), TV[sid, i] == toupper(TV[sid, i]))
+  return vslot(sid, tolower(TV[sid, i]), (slotcase(TV[sid, i]) == "D") ? "D" : (slotcase(TV[sid, i]) == "U"))
 }
 function vre(sid, from, to,   i, g, k, out, part) {   # tokens from..to; an optional group is (..)? as the template spells it
   out = ""
@@ -630,6 +662,42 @@ function branch_check(subj, name,   t) {
   t = name; sub(/\/.*$/, "", t)
   if (!(("commit-type" SUBSEP t) in IS)) emit("name.branch", subj, "the type " q(t) " is not a registered commit type (terms.tsv, class commit-type)")
 }
+# harbor#978 (D-36): a secret ref is <system>-<service>-<identity>-<purpose>, lowercase kebab, so a stored credential says
+# whose it is, which vendor issued it, the account it acts as and what it is for. A value, an email or a dot never fits.
+function secret_check(subj, name,   r) {
+  if (name !~ /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/) { emit(SRULE["secret"], subj, shape_msg("secret", "a secret ref is lowercase kebab, letters and digits, never an email or a value: " q(name))); return }
+  r = tmatch("secret", name, "")
+  if (r != "") emit(SRULE["secret"], subj, shape_msg("secret", r))
+}
+# harbor#1604: a token or app entry of the access register is <service>-<purpose>-<identity>, lowercase kebab, so the
+# register lists one tuple order and an id says which vendor, what for and whose before the entry is opened.
+function entry_check(subj, name,   r) {
+  if (name !~ /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/) { emit(SRULE["access-entry"], subj, shape_msg("access-entry", "an access entry id is lowercase kebab, letters and digits, never an email: " q(name))); return }
+  r = tmatch("access-entry", name, "")
+  if (r != "") emit(SRULE["access-entry"], subj, shape_msg("access-entry", r))
+}
+# harbor#978: the name a credential carries ON the vendor (an API app, key, token, system user, service account) says whose
+# it is: <ORG> API <Platform>[ <Client>], the org in capitals, the platform as its terms.tsv pref spells it.
+function vendor_check(subj, name,   sid, r, k, pre, cl) {
+  sid = "vendor-credential"
+  r = tmatch(sid, tolower(name), "")
+  if (r != "") { emit(SRULE[sid], subj, shape_msg(sid, r)); return }
+  delete V; for (k in VAL) if (k != "client") V[k] = VAL[k]
+  pre = trender(sid, V)
+  if (substr(name, 1, length(pre)) != pre) { delete V; for (k in VAL) V[k] = VAL[k]; emit(SRULE[sid], subj, shape_msg(sid, q(name) " is spelled " q(trender(sid, V)))); return }
+  cl = substr(name, length(pre) + 2)
+  if (("client" in VAL) && cl !~ /^[A-Z0-9][A-Za-z0-9]*( [A-Z0-9][A-Za-z0-9]*)*$/)
+    emit(SRULE[sid], subj, shape_msg(sid, "the client " q(cl) " is words that each start with a capital or a digit"))
+}
+# harbor#1427 (D-110): a label is a row of label-axes.tsv by the name GitHub carries, or a value after a `<prefix>*` row.
+function label_check(subj, name,   i, k) {
+  for (i = 1; i <= NLAB; i++) {
+    if (LAB[i] == name) return
+    k = length(LAB[i]) - 1
+    if (substr(LAB[i], k + 1) == "*" && length(name) > k && substr(name, 1, k) == substr(LAB[i], 1, k)) return
+  }
+  emit("name.label", subj, q(name) " is not a label of standards/naming/label-axes.tsv: use one of its rows, or add the row first (D-110)")
+}
 function skill_check(subj, name,   r) {
   r = tmatch("skill", tolower(name), "")
   if (r != "") emit(SRULE["skill"], subj, shape_msg("skill", r))
@@ -702,6 +770,10 @@ function check_rec(sf, nm,   p) {
   else if (sf == "field") field_check("field:" nm, nm)
   else if (sf == "commit") commit_check("commit:" nm, nm)
   else if (sf == "branch") branch_check("branch:" nm, nm)
+  else if (sf == "label") label_check("label:" nm, nm)
+  else if (sf == "secret") secret_check("secret:" nm, nm)
+  else if (sf == "access-entry") entry_check("access-entry:" nm, nm)
+  else if (sf == "vendor-credential") vendor_check("vendor-credential:" nm, nm)
   else if (sf == "rule-id" || sf == "check-id") id_check(sf ":" nm, nm, sf)
 }
 function shape(f, msg) { emit("name.registry-shape", REL[f], msg) }
@@ -722,7 +794,7 @@ function repokind_check(label, kind, tok, state,   sj) {
 BEGIN {
   FS = "\t"; OFS = "\t"
   _npk = split(packt, _PK, " "); for (i = 1; i <= _npk; i++) ISPACK[_PK[i]] = 1   # the pack overlays (harbor#950)
-  split("family verb domain client abbreviation kind layer concept system extension subject level mode outcome decision severity priority state control-type moment function lifecycle share relation modality tier strength commit-type", L, " ")
+  split("family verb domain client abbreviation kind layer concept system extension subject level mode outcome decision severity priority state control-type moment function lifecycle share relation modality tier strength commit-type vendor org", L, " ")
   for (i in L) CLASS[L[i]] = 1
   split("codename legacy banned abbreviation spelling", L, " "); for (i in L) AKIND[L[i]] = 1
   split("tool-required world-name legacy", L, " "); for (i in L) EKIND[L[i]] = 1
@@ -755,9 +827,9 @@ FILENAME != recfile {
     if ($1 in AL) { emitb("name.registry-duplicate", "term:" $1, REL[f] " line " FNR ": " q($1) " is a core alias, and the overlay cannot make it a term (D-85)"); next }
     if ($1 !~ /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/) { emitb("name.registry-shape", "private-term:" $1, REL[f] " line " FNR ": " q($1) " is not a lowercase kebab term, so the overlay would never match it (D-85)"); next }
     np = split(col(f, "class"), PC, ",")
-    if (f in ISPACK) { if (col(f, "class") != "system") { emitb("name.registry-shape", "private-term:" $1, REL[f] " line " FNR ": class " q(col(f, "class")) " is not system: a pack registers its system terms only (harbor#950)"); next } }
-    else for (i = 1; i <= np; i++) if (PC[i] != "client" && PC[i] != "system") {
-      emitb("name.registry-shape", "private-term:" $1, REL[f] " line " FNR ": class " q(PC[i]) " is not client or system: the overlay adds only those (D-85)"); next }
+    if (f in ISPACK) { if (col(f, "class") != "system" && col(f, "class") != "org" && col(f, "class") != "vendor") { emitb("name.registry-shape", "private-term:" $1, REL[f] " line " FNR ": class " q(col(f, "class")) " is not system, org or vendor: a pack registers its systems, its organisation and its platforms only (harbor#950, harbor#978)"); next } }
+    else for (i = 1; i <= np; i++) if (PC[i] != "client" && PC[i] != "system" && PC[i] != "org" && PC[i] != "vendor") {
+      emitb("name.registry-shape", "private-term:" $1, REL[f] " line " FNR ": class " q(PC[i]) " is not client, system, org or vendor: the overlay adds only those (D-85, harbor#978)"); next }
     OVT[$1] = REL[f]
   }
   else if ((ovw != "" && f == ovw) || (ovf != "" && f == ovf)) {
@@ -802,6 +874,7 @@ FILENAME != recfile {
       if (!(C[i] in CLASS)) emit("name.registry-term", "term:" id, q(C[i]) " is not a class (§1.1)")
       IS[C[i], id] = 1
     }
+    if ((("org" SUBSEP id) in IS) && (id in OVT)) { ORGOV[id] = 1; NORGOV++ }   # the org of the box replaces the core placeholder
     if ((("family" SUBSEP id) in IS) && (("verb" SUBSEP id) in IS))
       emit("name.registry-overlap", "term:" id, q(id) " is both a family and a verb, so a name could not be parsed back into its tuple (§3)")
     if (((("family" SUBSEP id) in IS) || (("verb" SUBSEP id) in IS)) && id ~ /-/)
@@ -849,6 +922,9 @@ FILENAME != recfile {
     # judges a name at its birth, and a first scan (--gen exemptions) judges the tree bare, so neither applies it.
     ro = col(f, "old"); rd = col(f, "remove_by")
     if (col(f, "surface") == "env" && ro ~ /^env:/ && isdate(rd) && TODAYN <= jdn(rd) && mode != "check" && nolegacy != 1) RENWIN[ro] = id
+    # A window warns from 14 days before its remove_by date (the calendar of an alias, harbor#1097): judged at END, once the
+    # tree has said which old names it still carries.
+    if (isdate(rd) && TODAYN >= jdn(rd) - 14 && TODAYN <= jdn(rd)) { RWN++; RWID[RWN] = id; RWOLD[RWN] = ro; RWDATE[RWN] = rd }
   } else if (sh == "controls.tsv") {
     RULE[++NRULE] = id; ctype = col(f, "type"); cm = col(f, "mode"); mm = (cm in LEGMODE) ? LEGMODE[cm] : cm
     MODE[id] = mm; CTYPE[id] = ctype; CENG[id] = col(f, "engine"); CSURF[id] = col(f, "surfaces"); CRED[id] = col(f, "red_proof")
@@ -891,6 +967,8 @@ FILENAME != recfile {
       if (hb && (rb !~ /^[0-9]+\.\.([0-9]+|\*)$/ || (rb !~ /\*$/ && substr(rb, 1, index(rb, ".") - 1) + 0 > substr(rb, index(rb, "..") + 2) + 0)))
         emit("name.registry-shape", "kind:" id ":relations", "bound " q(RR[i]) " is not <min>..<max>, min no more than max, max a number or * (harbor#996 G2)")
     }
+  } else if (sh == "label-axes.tsv") {
+    if (col(f, "value") != "-") LAB[++NLAB] = id   # an axis row is no label
   } else if (sh == "repo-kinds.tsv") {
     RKREQ[id] = col(f, "required")
   } else if (sh == "registers.tsv") {
@@ -910,6 +988,7 @@ $1 == "M" { emit("name.control-unregistered", $2 ":census", "the census " q($3) 
 $1 == "P" { r = tmatch($2, tolower($3), ""); if (r == "") print "P", "ok", tslots($2); else print "P", "err", r; next }
 $1 == "R" { if (!($2 in TJ)) { print "R", "err", "surfaces.tsv has no grammar for " q($2); next }
             delete V; for (i = 3; i <= NF; i++) { kv = $i; eq = index(kv, "="); V[substr(kv, 1, eq - 1)] = substr(kv, eq + 1) }
+            if (!("org" in V)) { no = 0; for (k in IS) { split(k, KP, SUBSEP); if (KP[1] == "org" && slotok("org", KP[2], $2)) { no++; ov = KP[2] } } if (no == 1) V["org"] = ov }   # the one org the box registers
             o = trender($2, V); if (o == "") print "R", "err", RERR; else print "R", "ok", o; next }
 $1 == "T" { sid = $2; if (!(sid in TJ)) { print "T", sid, "err", "surfaces.tsv has no grammar for " q(sid); next } ex = SEX[sid]; r = tmatch(sid, tolower(ex), "")
             if (r != "") { print "T", sid, "err", "the example " q(ex) " does not parse: " r; next }
@@ -941,6 +1020,21 @@ END {
     emit("name.alias-expired", "alias:" id, q(id) " is removed by " AREM[id] (TODAYN >= jdn(AREM[id]) ? ", which has passed" : ", within 14 days") ": rename what still uses it (§10.3)")
   }
   FORCEWARN = 0
+  # A rename window is open work while the tree still reads the old name (an env name found, an old path tracked): one finding
+  # per closing date names every such row and the command that collapses them. The old name blocks from the day after (harbor#1097).
+  if (mode == "tree" || mode == "registry") {
+    for (i = 1; i <= RWN; i++) {
+      if (!((RWOLD[i] ~ /^env:/) ? (RWOLD[i] in RENUSED) : (RWOLD[i] in EXISTS))) continue
+      d = RWDATE[i]
+      if (!(d in RWCMD)) { RWD[++NRWD] = d; RWCMD[d] = "" }
+      RWCMD[d] = RWCMD[d] " --id " RWID[i]; RWCNT[d]++
+    }
+    for (i = 1; i <= NRWD; i++) for (j = i + 1; j <= NRWD; j++) if (RWD[j] < RWD[i]) { d = RWD[i]; RWD[i] = RWD[j]; RWD[j] = d }
+    for (i = 1; i <= NRWD; i++) {
+      d = RWD[i]
+      emit("name.rename-closing", "rename-window:" d, RWCNT[d] " rename window(s) close on " d " (" (jdn(d) - TODAYN) " days): the old name stops working then and its readers fail the lint; collapse them now: sh bin/standard-rename.sh --plan --live" RWCMD[d] ", then the same with --apply (§10.3)")
+    }
+  }
   for (i = 1; i <= NREG; i++) {
     f = REGF[i]
     if (!(f in WHY)) shape(f, "no `# WHY` line in the header (§4)")
@@ -1014,6 +1108,7 @@ END {
 '
 
 judge() { # <mode> <records> [nolegacy] -> the judge's output
+  _jm="$1"; _jr="$2"; _jn="${3:-0}"
   _ex="$EXBASE"
   if [ -z "$_ex" ] && [ "$ACTION" != check ] && git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
     _mb="$(git -C "$ROOT" merge-base HEAD "$BASE" 2>/dev/null)" || _mb=""
@@ -1021,11 +1116,13 @@ judge() { # <mode> <records> [nolegacy] -> the judge's output
       git -C "$ROOT" show "$_mb:$REL_REG/exemptions.tsv" > "$T/exbase.tsv" 2>/dev/null && _ex="$T/exbase.tsv"
     fi
   fi
-  # shellcheck disable=SC2046 # one path per registry file, none with spaces by construction
-  awk -v mode="$1" -v surface="$SURFACE" -v today="$TODAY" -v exbase="$_ex" -v recfile="$2" -v root="$ROOT" \
-      -v nolegacy="${3:-0}" -v files="$FILES" -v unlisted="$UNLISTED" -v priv="$PRIV" -v packt="$PACKT" \
+  # One argument per registry file, so a registry under a path with a space (a member's "Program Files") is read whole (harbor#978).
+  set --; for _f in $FILES; do set -- "$@" "$(reg_file "$_f")"; done
+  # shellcheck disable=SC2086 # pack term files sit under the config dir, none with spaces by construction
+  awk -v mode="$_jm" -v surface="$SURFACE" -v today="$TODAY" -v exbase="$_ex" -v recfile="$_jr" -v root="$ROOT" \
+      -v nolegacy="$_jn" -v files="$FILES" -v unlisted="$UNLISTED" -v priv="$PRIV" -v packt="$PACKT" \
       -v ovw="$OVW" -v ovf="$OVF" -v ovhome="$OVHOME" -v foreign="$FOREIGN" \
-      "$JUDGE" $(for _f in $FILES; do reg_file "$_f"; printf ' '; done) ${PRIV:+"$PRIV"} $PACKT ${OVW:+"$OVW"} ${OVF:+"$OVF"} "$2"
+      "$JUDGE" "$@" ${PRIV:+"$PRIV"} $PACKT ${OVW:+"$OVW"} ${OVF:+"$OVF"} "$_jr"
 }
 
 # ── what a whole-tree or --changed run judges ────────────────────────────────
@@ -1156,6 +1253,9 @@ census() {
                    done ;;
       hook-rules)  for _f in $(printf '%s' "$_a" | tr ',' ' '); do
                      [ -f "$ROOT/$_f" ] && sed -n 's/^[[:space:]]*# control: \([^ ]*\).*$/\1/p' "$ROOT/$_f"
+                   done ;;
+      stamp-rules) for _f in $(printf '%s' "$_a" | tr ',' ' '); do   # every [<arg>:<rule>] a non-shell gate prints (harbor#1599)
+                     [ -f "$ROOT/$_f" ] && awk -v g="$_arg" '{ l = $0; while (match(l, "\\[" g ":[a-z0-9-]+\\]")) { print substr(l, RSTART + 1, RLENGTH - 2); l = substr(l, RSTART + RLENGTH) } }' "$ROOT/$_f"
                    done ;;
       guard-rules) for _f in "$ROOT"/$_a; do
                      [ -f "$_f" ] && awk '/^[ \t]*#/ { next } { l = $0; while (l ~ /\\$/ && (getline nx) > 0) { sub(/\\$/, "", l); l = l " " nx }
@@ -1397,16 +1497,11 @@ gen() { # <view> -> writes under build/, prints the path
       fi
       printf '%s\n' "$_out/cli-tree.txt" ;;
     labels)
-      # D-30, harbor#1427: every label is <axis>:<value>, and this is THE list a sync or a scaffolder creates from: the
-      # family labels terms.tsv derives, then every other label row of label-axes.tsv (the explicit meaning wins nothing
-      # over a family's; a name is listed once). The axis rows are not labels. Descriptions are cut to GitHub's 100.
-      awk -F'\t' 'BEGIN { print "# generated by bin/lint-name.sh --gen labels from standards/naming/terms.tsv and label-axes.tsv — do not edit"; print "name\tdescription" }
-        FILENAME == ARGV[1] { if ($0 ~ /^#/ || !H[FILENAME]++) next
-          if ($2 ~ /(^|,)family(,|$)/) { d = $11; sub(/^Family: /, "", d); seen["family:" $1] = 1; print "family:" $1 "\t" substr(d, 1, 100) }
-          next }
-        /^#/ || !G[FILENAME]++ { next } $3 == "-" || ($1 in seen) { next }
-        { print $1 "\t" substr($9, 1, 100) }' \
-        "$(reg_file terms.tsv)" "$(reg_file label-axes.tsv)" > "$_out/labels.tsv"; printf '%s\n' "$_out/labels.tsv" ;;
+      # D-110, harbor#1427: THE list a sync or a scaffolder creates from: the `ok` label rows of label-axes.tsv, by the
+      # names in use. An axis row is no label, and a `local` one is only accepted. Descriptions are cut to GitHub's 100.
+      awk -F'\t' 'BEGIN { print "# generated by bin/lint-name.sh --gen labels from standards/naming/label-axes.tsv — do not edit"; print "name\tdescription" }
+        /^#/ || !H[FILENAME]++ { next } $3 != "-" && $7 == "ok" { print $1 "\t" substr($8, 1, 100) }' \
+        "$(reg_file label-axes.tsv)" > "$_out/labels.tsv"; printf '%s\n' "$_out/labels.tsv" ;;
     vale)
       _v="$ROOT/build/vale"; mkdir -p "$_v/styles/Harbor"
       printf '%s\n' '# generated by bin/lint-name.sh --gen vale from standards/naming/aliases.tsv — do not edit' \
@@ -1427,16 +1522,14 @@ gen() { # <view> -> writes under build/, prints the path
         /^#/ || !H[FILENAME]++ { next } $3 == "spelling" { printf "  \047%s\047: %s\n", $1, $2 }' "$(reg_file aliases.tsv)" > "$_v/styles/Harbor/Spelling.yml"
       printf '%s\n' "$_v/.vale.ini" ;;
     issue-taxonomy)
-      # harbor#978: the connector's taxonomy format from label-axes.tsv, so the label list has one source. The
-      # legacy-to-new map goes beside it. Neither is committed and nothing on GitHub is renamed by either.
+      # harbor#978: the connector's taxonomy format from label-axes.tsv's `ok` rows, so the label list has one source
+      # (tests/lint/name/issue-taxonomy.test.sh holds the rows of contracts/issue-taxonomy.tsv to it). Never committed.
       awk -F'\t' 'BEGIN { print "# generated by bin/lint-name.sh --gen issue-taxonomy from standards/naming/label-axes.tsv — do not edit"
                           print "# FORMAT: kind <TAB> label <TAB> glob|- <TAB> meaning; #AXIS <TAB> axis <TAB> min <TAB> max <TAB> who sets it" }
         /^#/ || !H[FILENAME]++ { next }
-        $3 == "-" { printf "#AXIS\t%s\t%s\t%s\t%s\n", $2, $6, $7, $9; next }
-        { printf "%s\t%s\t%s\t%s\n", $2, $1, $5, $9 }' "$(reg_file label-axes.tsv)" > "$_out/issue-taxonomy.tsv"
-      awk -F'\t' 'BEGIN { print "# generated by bin/lint-name.sh --gen issue-taxonomy from standards/naming/label-axes.tsv — do not edit"
-                          print "legacy\tlabel\tstatus" }
-        /^#/ || !H[FILENAME]++ { next } $3 != "-" { printf "%s\t%s\t%s\n", $4, $1, $8 }' "$(reg_file label-axes.tsv)" > "$_out/label-map.tsv"
+        $7 != "ok" { next }
+        $3 == "-" { printf "#AXIS\t%s\t%s\t%s\t%s\n", $2, $5, $6, $8; next }
+        { printf "%s\t%s\t%s\t%s\n", $2, $1, $4, $8 }' "$(reg_file label-axes.tsv)" > "$_out/issue-taxonomy.tsv"
       printf '%s\n' "$_out/issue-taxonomy.tsv" ;;
     vendors)
       # harbor#985: the vendor-token map a dialect checker reads (azimuth's check-naming), so the vendor list has one source.
@@ -1458,7 +1551,7 @@ gen() { # <view> -> writes under build/, prints the path
       list_tree > "$T/files"
       awk -F'\t' '{ print "F\t" $2 "\t" $1 }' "$T/files" > "$T/rec"
       env_tokens "$T/files" | awk '{ print "E\t" $0 }' >> "$T/rec"
-      judge tree "$T/rec" 1 | awk -F'\t' '$1 == "F" && $2 !~ /^name\.(registry-|exemption-|alias-expired)/ { print $2 "\t" $4 }' | sort -u \
+      judge tree "$T/rec" 1 | awk -F'\t' '$1 == "F" && $2 !~ /^name\.(registry-|exemption-|alias-expired|rename-closing)/ { print $2 "\t" $4 }' | sort -u \
         | awk -F'\t' '
           function batch(s,   a, n) {
             if (s ~ /^env:/) return "5 W5 state, env and launchd"

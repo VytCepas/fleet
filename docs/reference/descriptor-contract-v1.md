@@ -19,7 +19,7 @@ the `Contract` column of `projects-orchestrator status`.
 
 > Scope: the orchestrator only ever *reads* these files. It never writes the
 > contract, and it degrades (never raises) when any surface is missing or
-> malformed — see [ADR-003](../../.agents/docs/decisions/adr-003-fleet-engine.md).
+> malformed — see [ADR-003](../../docs/decisions/adr-003-fleet-engine.md).
 
 > **Layout (PI-627).** A current project-init scaffold keeps its canonical tree
 > under **`.agents/`**, not `.claude/`. The paths below are written `.claude/…`

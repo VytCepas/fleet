@@ -6,8 +6,8 @@
 #      everyone. Fail-CLOSED when the tooling is present (block the commit,
 #      bypassable with `git commit --no-verify`); fail-open when `just`/the
 #      recipe is absent so a fresh clone without the toolchain still commits.
-#   2. Secrets: scan staged changes with gitleaks. Fail-OPEN if gitleaks is
-#      missing — the CI secret-scan job is the hard backstop.
+#   2. Secrets: scan staged changes with gitleaks. Fail-CLOSED if gitleaks is
+#      missing: a secret is public the moment it is pushed, before CI sees it.
 # Install: .agents/scripts/install-hooks.sh
 
 set -euo pipefail
@@ -143,11 +143,38 @@ if command -v just >/dev/null 2>&1 && [ -f "$REPO_ROOT/justfile" ] &&
 fi
 
 # 2. Secret scan.
-if ! command -v gitleaks >/dev/null 2>&1; then
-  echo "WARNING: gitleaks not installed — skipping local secret scan." >&2
-  echo "  CI will still scan; install for fast local feedback:" >&2
-  echo "    https://github.com/gitleaks/gitleaks#installing" >&2
-  exit 0
+# A GUI git client has a bare PATH, so the usual install places are searched too.
+# Absolute paths only: never a file that happens to sit in the working tree.
+_find() {
+  local _f
+  for _f in "$(command -v "$1" || true)" "/opt/homebrew/bin/$1" \
+    "/usr/local/bin/$1" "${HOME:-}/.local/bin/$1"; do
+    if [[ "$_f" == /* ]] && [ -f "$_f" ] && [ -x "$_f" ]; then
+      printf '%s\n' "$_f"
+      return 0
+    fi
+  done
+}
+_gitleaks="$(_find gitleaks)"
+_mise="$(_find mise)"
+# Installed by mise but not activated in this shell (GUI clients, CI).
+if [ -z "$_gitleaks" ] && [ -n "$_mise" ]; then
+  _gitleaks="$(cd "$REPO_ROOT" && "$_mise" which gitleaks 2>/dev/null)" || _gitleaks=""
+fi
+if [ -z "$_gitleaks" ]; then
+  if [ -n "$_mise" ] &&
+    grep -qE '^[[:space:]]*"?gitleaks"?[[:space:]]*=' "$REPO_ROOT/mise.toml" 2>/dev/null; then
+    _install="mise install"
+  elif [ -n "$_mise" ]; then
+    _install="mise use gitleaks@8.30.1"
+  elif [ -n "$(_find brew)" ]; then
+    _install="brew install gitleaks"
+  else
+    _install="download it from https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1"
+  fi
+  echo "❌ pre-commit: gitleaks is not installed, so staged changes cannot be scanned." >&2
+  echo "   Install it: $_install" >&2
+  exit 1
 fi
 
-exec gitleaks git --pre-commit --staged --redact --no-banner --verbose
+exec "$_gitleaks" git --pre-commit --staged --redact --no-banner --verbose

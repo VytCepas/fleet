@@ -74,12 +74,11 @@ for hook_file in "$GIT_HOOKS_SRC"/*; do
 done
 
 # The pre-commit hook scans staged changes with gitleaks (ADR-007).
-# It fails open when gitleaks is missing — CI is the hard backstop — but
-# local feedback is much faster, so nudge here.
+# It refuses the commit when gitleaks is missing, so say so before the first one.
 if ! command -v gitleaks >/dev/null 2>&1; then
   echo ""
-  echo "NOTE: gitleaks is not installed — the pre-commit secret scan will be"
-  echo "skipped locally (CI still scans). Install it for fast local feedback:"
+  echo "NOTE: gitleaks is not installed — the pre-commit hook will refuse commits"
+  echo "until it is (with mise: mise install). Other ways:"
   echo "  https://github.com/gitleaks/gitleaks#installing"
 fi
 

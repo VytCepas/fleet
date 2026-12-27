@@ -4,13 +4,14 @@ on:
   issues:
     types: [opened, edited, reopened, labeled, unlabeled]
 
-permissions:
-  issues: write
+permissions: {}
 
 jobs:
   validate-issue:
+    permissions:
+      issues: write
     runs-on: ubuntu-24.04
-    if: ${{ vars.CI_RUNS_ON == '' }}  # hosted-only: skip (not fail) when CI_RUNS_ON routes CI to a self-hosted runner
+    if: ${{ (vars.CI_RUNS_ON == '' || !github.event.repository.private) }}  # hosted-only: skip (not fail) when CI_RUNS_ON routes CI to a self-hosted runner
     steps:
       - name: Validate required planning metadata
         env:
@@ -36,11 +37,11 @@ jobs:
           has_body_value() {
             local name="$1"
             local bullet_pattern="^- ${name}: (unset|[[:space:]]*)$"
-            if ! printf '%s\n' "$ISSUE_BODY" | grep -qiE "$name"; then
+            if ! grep -qiE "$name" <<<"$ISSUE_BODY"; then
               missing+=("$name")
               return
             fi
-            if printf '%s\n' "$ISSUE_BODY" | grep -qiE "$bullet_pattern"; then
+            if grep -qiE "$bullet_pattern" <<<"$ISSUE_BODY"; then
               missing+=("$name")
             fi
           }
