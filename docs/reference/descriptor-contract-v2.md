@@ -60,7 +60,7 @@ drift:
 Those are the rows a repo's own gate prints (`sh gates/drift-check.sh --rows`). That gate
 refuses a row with no reason, and a row for a file it does not judge. Where a repo has no
 such gate, a plain hash works too: `.gitleaks.toml: "<sha256>"`. This tool reads all three
-and does not look at the reason. It hashes the bytes as they are on disk.
+and does not look at the reason.
 
 Consumed by `drift.compute_drift`: a matching file is listed as `accepted` and
 is not drift. Until the next `upgrade`, any other content is drift again, and a

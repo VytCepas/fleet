@@ -97,12 +97,19 @@ def _load_accepted(config_path: Path) -> tuple[dict[str, str], set[str]]:
     return hashes, deleted
 
 
-def _sha256(path: Path) -> str | None:
+def _gate_hash(path: Path) -> str | None:
+    """Hash one file as Yard's drift gate does: text with LF line ends, shell files as they are."""
+    shell = path.suffix == ".sh" or path.parent.as_posix().endswith(".github/hooks")
+    return _sha256(path, as_lf=not shell)
+
+
+def _sha256(path: Path, *, as_lf: bool = False) -> str | None:
     """Hash one file; ``None`` when unreadable or implausibly large."""
     try:
         if path.stat().st_size > _MAX_HASH_BYTES:
             return None
-        return hashlib.sha256(path.read_bytes()).hexdigest()
+        data = path.read_bytes()
+        return hashlib.sha256(data.replace(b"\r\n", b"\n") if as_lf else data).hexdigest()
     except OSError as exc:
         _log.debug("cannot hash %s: %r", path, exc)
         return None
@@ -129,7 +136,8 @@ def compute_drift(descriptor: ProjectDescriptor) -> DriftReport:
     for relpath, expected in sorted(manifest.items()):
         target = descriptor.path / relpath
         if not target.is_file():
-            (accepted if relpath in gone else missing).append(relpath)
+            deleted = relpath in gone and not target.exists() and not target.is_symlink()
+            (accepted if deleted else missing).append(relpath)
             continue
         actual = _sha256(target)
         # A tracked file we cannot hash (too large or unreadable) cannot match
@@ -137,7 +145,8 @@ def compute_drift(descriptor: ProjectDescriptor) -> DriftReport:
         # than silently "clean", which would hide a real divergence.
         if actual == expected.lower():
             continue
-        kept = actual is not None and actual == allowed.get(relpath)
+        row = allowed.get(relpath)
+        kept = row is not None and actual is not None and row in (actual, _gate_hash(target))
         (accepted if kept else modified).append(relpath)
 
     status = "clean" if not modified and not missing else "drift"

@@ -262,6 +262,21 @@ def test_a_deleted_row_accepts_a_file_that_is_gone(fleet_dir: Path) -> None:
     assert (report.status, report.missing, report.accepted) == ("clean", (), ("README.md",))
 
 
+def test_a_deleted_row_does_not_excuse_a_folder_in_its_place(fleet_dir: Path) -> None:
+    descriptor = _accepting(fleet_dir, "ours", _row('{deleted: true, reason: "not used here"}'))
+    (descriptor.path / "README.md").unlink()
+    (descriptor.path / "README.md").mkdir()
+    report = compute_drift(descriptor)
+    assert (report.status, report.missing, report.accepted) == ("drift", ("README.md",), ())
+
+
+def test_a_text_file_with_windows_line_ends_matches_the_gate_s_hash(fleet_dir: Path) -> None:
+    digest = hashlib.sha256(b"a\nb\n").hexdigest()
+    descriptor = _accepting(fleet_dir, "", _row(f'{{sha256: {digest}, reason: "our own text"}}'))
+    (descriptor.path / "README.md").write_bytes(b"a\r\nb\r\n")
+    assert compute_drift(descriptor).accepted == ("README.md",)
+
+
 def test_a_deleted_row_does_not_excuse_an_edit(fleet_dir: Path) -> None:
     block = _row('{deleted: true, reason: "not used here"}')
     report = compute_drift(_accepting(fleet_dir, "ours", block))
