@@ -53,14 +53,19 @@ below it is lost.
 ```yaml
 drift:
   accepted:
-    .gitleaks.toml: "<sha256>"
+    .gitleaks.toml: {sha256: <sha256>, reason: "one more exemption"}
+    .github/workflows/board-automation.yml: {deleted: true, reason: "no board"}
+    AGENTS.md: "<sha256>"
 ```
 
+The first two forms are the ones Yard's own gate writes (`sh gates/drift-check.sh --rows`)
+and requires a reason for; the plain hash is the older form and still read here.
+
 Consumed by `drift.compute_drift`: a matching file is listed as `accepted` and
-is not drift. Until the next `upgrade`, any other content is drift again and an
-accepted file that is deleted is `missing`. An `upgrade` drops an edited file from
-the manifest, and from then on drift does not look at it. A block that is not a
-path → hash mapping accepts nothing.
+is not drift. Until the next `upgrade`, any other content is drift again, and a
+deleted file is `missing` unless its row says `deleted: true`. An `upgrade` drops an edited file from
+the manifest, and from then on drift does not look at it. A row in any
+other shape accepts nothing.
 
 `project-init upgrade --adopt-manifest` is the other route: it records the current
 content as the manifest's own, and the file is then `clean`, not `accepted`.
