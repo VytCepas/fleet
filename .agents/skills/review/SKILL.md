@@ -1,7 +1,7 @@
 ---
 name: review
-description: Review staged or recent changes for bugs, style issues, and missed edge cases
-when_to_use: Use when you want a code review of work — staged changes, a specific commit, or a commit range.
+description: Quick review of staged or recent changes for bugs and edge cases. Use when asked to review code; a stronger review the environment offers comes first.
+when_to_use: Use for a quick review of staged changes, a commit or a range, when no stronger review is offered.
 argument-hint: "[commit-range or file]"
 allowed-tools: Bash(git *) Read Grep Glob
 ---

@@ -221,7 +221,7 @@ without a row here fails CI.
 
 ### Design
 
-See [`.agents/docs/decisions/`](.agents/docs/decisions/) — ADR-003 (fleet engine), ADR-005
+See [`docs/decisions/`](docs/decisions/) — ADR-003 (fleet engine), ADR-005
 (cloud control plane), ADR-006 (autonomous heal), ADR-007 (agent runs). Some
 decisions are cited by number in code and docs but not yet written up; those are
 tracked in #189 and marked where they are cited, so a dead link is never left
@@ -268,7 +268,7 @@ uv run projects-orchestrator status
 
 ## Where decisions are
 
-Architecture decisions are recorded as ADRs under [`.agents/docs/decisions/`](.agents/docs/decisions/),
+Architecture decisions are recorded as ADRs under [`docs/decisions/`](docs/decisions/),
 and box-wide `D-<n>` records under [`docs/decisions/`](docs/decisions/). Development guides are in
 [`.agents/docs/`](.agents/docs/).
 

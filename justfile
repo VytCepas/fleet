@@ -23,6 +23,7 @@ lint:
     uv run ruff format --check .
     sh -c 'if command -v shellcheck >/dev/null 2>&1; then find .agents -name "*.sh" -exec shellcheck -S error -x {} +; else echo "shellcheck not installed — skipping shell lint (CI still runs it). Install: https://github.com/koalaman/shellcheck#installing or run \`mise install\`."; fi'
     sh -c 'if command -v shfmt >/dev/null 2>&1; then find .agents -name "*.sh" -exec shfmt -d -i 2 {} +; else echo "shfmt not installed — skipping shfmt check (CI still runs it). Install: https://github.com/mvdan/sh#shfmt or run \`mise install\`."; fi'
+    sh -c 'if command -v zizmor >/dev/null 2>&1; then zizmor --offline .github/workflows; else echo "zizmor not installed — skipping workflow security lint (CI still runs it). Install: https://docs.zizmor.sh/installation/"; fi'
     bash .agents/scripts/lint-context-budget.sh
     just naming
     just toolchain
@@ -162,11 +163,12 @@ toolchain:
 docs-check:
     sh -c 'if [ -f gates/doc-check.sh ]; then sh gates/doc-check.sh; else echo "doc gate not installed here (project-init upgrade --apply --accept-new naming-gate)"; fi'
 
-# baseline-growth (a baseline only shrinks), config-check (mise keys, release-age hold, allowJs) and the memory schema when the auto tier ships it. Guarded like `naming`.
-[doc("baseline-growth + config-check + memory lint (gates/)")]
+# baseline-growth (a baseline only shrinks), config-check (mise keys, release-age hold, allowJs), drift-check (a shared file edited here) and the memory schema when the auto tier ships it. Guarded like `naming`.
+[doc("baseline-growth + config-check + drift-check + memory lint (gates/)")]
 gate-checks:
     sh -c 'if [ -f gates/baseline-growth.sh ]; then sh gates/baseline-growth.sh; else echo "baseline-growth gate not installed here (project-init upgrade --apply --accept-new naming-gate)"; fi'
     sh -c 'if [ -f gates/config-check.sh ]; then sh gates/config-check.sh; else echo "config-check gate not installed here (project-init upgrade --apply --accept-new naming-gate)"; fi'
+    sh -c 'if [ -f gates/drift-check.sh ]; then sh gates/drift-check.sh; else echo "drift-check gate not installed here (project-init upgrade --apply --accept-new naming-gate)"; fi'
     sh -c 'if [ -f .agents/scripts/lint-memory.sh ]; then bash .agents/scripts/lint-memory.sh; fi'
 
 # what CI runs (the full gate)

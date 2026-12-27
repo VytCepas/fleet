@@ -17,6 +17,52 @@ PUSH_IN="$(mktemp "${TMPDIR:-/tmp}/pre-push.XXXXXX")"
 trap 'rm -f "$PUSH_IN"' EXIT
 cat > "$PUSH_IN"
 
+# THE REVIEW. Asked for only when `gate-review` is on PATH and .agents/ship.config says
+# `agent-review required`, in the pushed commit or on origin's default branch (so the commit
+# that drops the rule still owes one); otherwise silent. No answer from the tool refuses the
+# push too: it must never read as "reviewed". </dev/null, because the caller's loop reads
+# the push's ref lines from stdin.
+require_review() { # <sha> <branch>
+  local sha="$1" branch="$2" ref main="" base="" rc=0 answer="" form="" same
+  command -v gate-review >/dev/null 2>&1 || return 0
+  for ref in HEAD main master; do
+    main="$(git rev-parse -q --verify "refs/remotes/origin/$ref^{commit}")" && break
+  done
+  for ref in "$sha" "${main:-$sha}"; do # an empty ref would read the index
+    git show "$ref:.agents/ship.config" 2>/dev/null && echo
+  done |
+    awk '{ gsub(/\r/, ""); sub(/(^|[ \t])#.*/, "") }
+      $1 == "agent-review" && $2 == "required" { on = 1 } END { exit !on }' || return 0
+
+  # Only docs changed on this branch: no review owed. Markdown that agents load is not
+  # docs, and a project with its own review tiers leaves this to gate-review.
+  base="$(git merge-base "$sha" "$main" 2>/dev/null)" || base=""
+  same=(git diff --quiet --no-ext-diff --ignore-submodules=none "$base" "$sha" --)
+  if [ -n "$base" ] && ! git cat-file -e "$sha:.agents/review-tiers.tsv" 2>/dev/null &&
+    "${same[@]}" . ':(exclude,glob)docs/**/*.md' ':(exclude)README.md' \
+      ':(exclude)CHANGELOG.md' ':(exclude)CONTRIBUTING.md' 2>/dev/null &&
+    "${same[@]}" ':(glob,icase)docs/**/AGENTS.md' ':(glob,icase)docs/**/CLAUDE.md' \
+      ':(glob,icase)docs/**/CLAUDE.local.md' ':(glob,icase)docs/**/SKILL.md' \
+      ':(glob,icase)docs/**/MEMORY.md' ':(glob)docs/**/.*/**' 2>/dev/null; then
+    return 0
+  fi
+
+  answer="$(gate-review check "$sha" </dev/null)" || rc=$?
+  if [ "$rc" = 0 ] && [ -n "$answer" ]; then
+    return 0
+  elif [ "$rc" = 1 ]; then
+    form="$(gate-review route </dev/null 2>/dev/null)" || form=""
+    echo "❌ ERROR: no review covers '$branch' at ${sha:0:12}; .agents/ship.config requires one"
+    echo "   Review the change, commit the fixes, record it on that branch and push again:"
+    echo "     ${form:-gate-review record 0 '<summary>' --evidence <file>}"
+  else
+    echo "❌ ERROR: gate-review gave no answer (exit $rc), so '$branch' does not count as reviewed"
+    echo "   See why: gate-review check $sha"
+    echo "   (bypass in an emergency with: git push --no-verify)"
+  fi
+  return 1
+}
+
 # git feeds "<local_ref> <local_sha> <remote_ref> <remote_sha>" per ref; we only
 # use local_sha + remote_ref, so the other two fields go to `_`. -r per SC2162.
 PUSHING_BRANCH=0
@@ -56,6 +102,7 @@ while read -r _ local_sha remote_ref _; do
     echo "Use .agents/scripts/start-issue.sh or create-pr-without-issue.sh to create branches."
     exit 1
   fi
+  require_review "$local_sha" "$branch_name" || exit 1
 done < "$PUSH_IN"
 
 # GIT EXPORTS ITS REPO POINTERS INTO EVERY HOOK, AND A TEST SUITE INHERITS THEM.

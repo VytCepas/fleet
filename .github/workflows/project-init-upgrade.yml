@@ -25,17 +25,20 @@ on:
   #   - cron: "0 6 * * 1"   # Mondays 06:00 UTC
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
 jobs:
   upgrade:
     name: Open scaffolding upgrade PR
+    permissions:
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-24.04
-    if: ${{ vars.CI_RUNS_ON == '' }}  # hosted-only: skip (not fail) when CI_RUNS_ON routes CI to a self-hosted runner
+    if: ${{ (vars.CI_RUNS_ON == '' || !github.event.repository.private) }}  # hosted-only: skip (not fail) when CI_RUNS_ON routes CI to a self-hosted runner
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
         with:
+          persist-credentials: true  # zizmor: ignore[artipacked] the last step pushes with it, and the upgrade step in this job can read it
           fetch-depth: 0
           # Use a PAT when available so git push can include .github/workflows/
           # files (conflict siblings like board-automation.yml.new). GITHUB_TOKEN
@@ -62,7 +65,7 @@ jobs:
             echo "::error::ref must be a release tag (vX.Y.Z) or a full 40-character commit SHA, not '$REF'"
             exit 1
           fi
-          uvx --from "git+https://github.com/VytCepas/project-init.git@$REF" project-init upgrade . \
+          uvx --from "git+https://github.com/VytCepas/yard.git@$REF" project-init upgrade . \
             --apply --accept-new all
 
       - name: Open a pull request for the drift

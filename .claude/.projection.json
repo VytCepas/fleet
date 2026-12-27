@@ -2,6 +2,7 @@
   "paths": [
     "CAPABILITIES.md",
     "agents/README.md",
+    "checks.md",
     "layers.toml",
     "project-init.md",
     "rules/hooks.md",

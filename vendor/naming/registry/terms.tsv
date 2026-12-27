@@ -22,7 +22,13 @@
 #   id          the canonical word: lowercase kebab, a digit never starts a word
 #   class       one or more of family verb domain client abbreviation kind layer concept
 #               system extension subject level mode outcome decision severity priority state
-#               control-type moment function lifecycle share relation modality tier strength commit-type, comma-separated.
+#               control-type moment function lifecycle share relation modality tier strength commit-type vendor org, comma-separated.
+#               vendor: a platform that issues credentials; the id is the <service> of a secret ref (D-36) and the pref is
+#               the <Platform> of a vendor-side credential name, spelled as the vendor spells it (harbor#978). Core
+#               registers only the vendors harbor itself uses; a workload's platforms (ad, tracking and hosting vendors)
+#               are vendor rows of its pack's terms.tsv or of the private overlay, never core (lint.domain).
+#               org: the <ORG> of a vendor-side credential name. Core carries one placeholder for its examples; a box's own
+#               organisation is a private-overlay row (D-85), and once one is there the placeholder no longer counts.
 #               family and verb never overlap. level terms form one containment chain by `broader` (D-57).
 #               relation: the typed edges a policy row or a kind's required_relations names (research/15 §3).
 #               modality: duty, prohibition, permission (ODRL). tier: constitutional, policy, standard, repo,
@@ -269,6 +275,7 @@ ci	family,abbreviation,control-type,moment,commit-type	ci	coordination	-	stable	
 library	family	library	standard	-	stable	-	sitting B Q2 (harbor#961), 2026-10-27	-	-	Family: shared helpers sourced by other scripts, never run (fs, log, alert, gate)
 memory	family	memory	memory-store	-	stable	-	standard §3 (D-17)	-	-	Family: notes, work log, ideas
 access	family	access	control-plane	-	stable	-	standard §3 (D-17)	-	-	Family: routes, identity matrix
+member	family	member	control-plane	-	stable	-	harbor#1278	-	-	Family: the member laptop install and its managed hooks
 install	verb	install	-	-	stable	-	standard §3	-	-	Verb: the last word of a name that performs it
 remove	verb	remove	-	-	stable	-	standard §3	-	-	Verb: the last word of a name that performs it
 verify	verb	verify	-	-	stable	-	standard §3	-	-	Verb: the last word of a name that performs it
@@ -314,7 +321,7 @@ ctr	abbreviation	ctr	-	-	stable	-	standard §12 (D-54)	-	-	Registered industry a
 aov	abbreviation	aov	-	-	stable	-	standard §12 (D-54)	-	-	Registered industry abbreviation: average order value
 cpc	abbreviation	cpc	-	-	stable	-	standard §12 (D-54)	-	-	Registered industry abbreviation: cost per click
 cpm	abbreviation	cpm	-	-	stable	-	standard §12 (D-54)	-	-	Registered industry abbreviation: cost per mille
-meta	concept	Meta	-	-	stable	-	standard §12 (D-54)	-	-	Current vendor name, used in new names (D-54): Meta (the ad platform; was Facebook)
+meta	concept,vendor	Meta	-	-	stable	-	standard §12 (D-54); harbor#978 (vendor)	-	-	Current vendor name, used in new names (D-54): Meta (the ad platform; was Facebook)
 id	abbreviation	id	-	-	experimental	-	harbor#950 (D-18 registered list extended)	-	-	Registered abbreviation: identifier
 env	abbreviation	env	-	-	experimental	-	harbor#950 (D-18 registered list extended)	-	-	Registered abbreviation: environment
 lib	abbreviation	lib	-	-	experimental	-	harbor#950 (D-18 registered list extended)	-	-	Registered abbreviation: library
@@ -344,6 +351,10 @@ num	abbreviation	num	-	-	experimental	-	harbor#1449 (D-18 registered list extend
 md	extension	md	-	-	stable	-	harbor#950 (standard §6.3)	-	-	Registered extension-chain element (standard §6.3)
 sh	extension	sh	-	-	stable	-	harbor#950 (standard §6.3)	-	-	Registered extension-chain element (standard §6.3)
 mjs	extension	mjs	-	-	stable	-	harbor#950 (standard §6.3)	-	-	Registered extension-chain element (standard §6.3)
+swift	extension	swift	-	-	stable	-	harbor#1440 (D-95: the desktop helper needs AppKit, Accessibility and ScreenCaptureKit)	-	-	Registered extension-chain element: Swift source
+svelte	extension	svelte	-	-	stable	-	harbor#737 (harbor ui's renderer is Svelte, by the operator's decision of 2026-11-29)	-	-	Registered extension-chain element: a Svelte component
+xlsx	extension	xlsx	-	-	stable	-	harbor#1661 (harbor ui's Data tab reads Excel workbooks)	-	-	Registered extension-chain element: an Excel workbook
+db	extension	db	-	-	stable	-	harbor#1661 (harbor ui's Data tab reads SQLite files)	-	-	Registered extension-chain element: a SQLite database file
 cjs	extension	cjs	-	-	stable	-	harbor#950 (standard §6.3)	-	-	Registered extension-chain element (standard §6.3)
 js	extension	js	-	-	stable	-	harbor#950 (standard §6.3)	-	-	Registered extension-chain element (standard §6.3)
 jsx	extension	jsx	-	-	stable	-	harbor#950 (standard §6.3)	-	-	Registered extension-chain element (standard §6.3)
@@ -368,6 +379,8 @@ patch	extension	patch	-	-	stable	-	harbor#950 (standard §6.3)	-	-	Registered ex
 timer	extension	timer	-	-	stable	-	harbor#950 (standard §6.3)	-	-	Registered extension-chain element (standard §6.3)
 service	extension	service	-	-	stable	-	harbor#950 (standard §6.3)	-	-	Registered extension-chain element (standard §6.3)
 awk	extension	awk	-	-	stable	-	harbor#950 (standard §6.3)	-	-	Registered extension-chain element (standard §6.3)
+go	extension	go	-	-	stable	-	D6	-	-	Registered extension-chain element: Go source floor-install compiles on the box (go/admission-bash)
+mod	extension	mod	-	-	stable	-	D6	-	-	Registered extension-chain element: a Go module file, go.mod
 jq	extension	jq	-	-	stable	-	harbor#950 (standard §6.3)	-	-	Registered extension-chain element (standard §6.3)
 lock	extension	lock	-	-	stable	-	harbor#950 (standard §6.3)	-	-	Registered extension-chain element (standard §6.3)
 example	extension	example	-	-	stable	-	harbor#950 (standard §6.3)	-	-	Registered extension-chain element (standard §6.3)
@@ -419,9 +432,10 @@ living	lifecycle	living	-	-	stable	-	standard 09a S5	-	-	Edited in place; git is
 append-only	lifecycle	append-only	-	-	stable	-	standard 09a S5	-	-	Only grows; closed generations move to an archive
 share	concept	share	-	-	experimental	-	standard D-83	-	-	The axis of who an artefact is shared with; its values are the terms of class share
 core	share	core	-	-	stable	-	standard D-83	-	-	Shared with everyone who installs Harbor
-hub	share	hub	-	-	experimental	-	standard D-83 (amended, harbor#1149)	-	-	Shared with the members of one company layer
+hub	share,family	hub	-	-	experimental	-	standard D-83 (amended, harbor#1149)	-	-	Shared with the members of one company layer
 personal	share	personal	-	-	stable	-	standard D-83 (amended, harbor#1149)	-	-	Shared with the owner only
 pack	family	pack	catalog	S1	stable	-	standard D-84	-	-	Family: a workload repo's harbor-pack/ folder, installed box-wide
+bq	family	bq	observability	-	experimental	-	harbor#1278	BigQuery	-	Family: the BigQuery projection of harbor's logs: the closed schema, its validator, the Mac projector and the hub loader
 registered-in	relation	registered in	-	-	experimental	-	research/15 §3 (CLAUDE.md: every check is registered)	-	-	The edge from a check to the register that lists it; a check with no registered-in edge is a finding
 notifies	relation	notifies	-	-	experimental	-	research/15 §3 (CLAUDE.md: a check names where it notifies)	-	-	The edge from a check to the channel that receives its red
 disabled-by	relation	disabled by	-	-	experimental	-	research/15 §3 (CLAUDE.md: a check names how to disable it)	-	-	The edge from a check to the exact command that turns it off
@@ -453,3 +467,8 @@ revert	commit-type	revert	-	-	stable	-	Conventional Commits 1.0; standards/namin
 perf	commit-type	perf	-	-	stable	-	Conventional Commits 1.0; standards/naming.md D-21; 12 perf commits on main	-	-	A commit or PR that improves performance and changes no behaviour
 local	strength	local	-	-	experimental	-	harbor#1026, harbor#1027 (strength set)	-	-	The strength of a governed repo's own rules: it wins over a plain rule on workflow, conventions and tooling, and over nothing else
 judgment	moment	judgment	-	-	experimental	-	harbor#1028 (moment set; research/15 section 4)	-	-	No mechanism: a clause that only a reader can apply, counted in the matrix and never hidden
+anthropic	vendor	Anthropic	-	-	experimental	-	harbor#1797 (D-36 secret service, vendor-side credential platform)	-	-	Vendor: Anthropic: Claude Code OAuth tokens for headless runs
+gcloud	vendor	Google Cloud	-	-	experimental	-	harbor#978 (D-36 secret service, vendor-side credential platform)	-	-	Vendor: Google Cloud: projects, service accounts and the gcloud logins
+github	vendor	GitHub	-	-	experimental	-	harbor#978 (D-36 secret service, vendor-side credential platform)	-	-	Vendor: GitHub: tokens, apps and the repositories they reach
+playwright	vendor	Playwright	-	-	experimental	-	harbor#978 (D-36 secret service, vendor-side credential platform)	-	-	Vendor: Playwright, whose Chrome extension pairs the operator's browser with harbor chrome
+exampleco	org	EXAMPLECO	-	-	experimental	-	harbor#978 (the placeholder org of the vendor-credential examples)	-	-	The placeholder organisation the standard's examples and fixtures use; a box names its own org in the private overlay (D-85), which retires this one there

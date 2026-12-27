@@ -8,8 +8,10 @@
 #
 # --merge: merge and delete the branch when all checks pass, by the `method`
 #   .agents/ship.config declares (squash when it declares none).
-#   Where the machine has a merge gate and the repo a ship.config, that gate owns
-#   the merge: this script prints its exact command and exits 3 (#1172).
+#   Where the repo declares a merge gate, that gate owns the merge: this script
+#   prints its exact command and exits 3 (#1172). A gate is declared by a
+#   `merge-gate <command>` row in .agents/ship.config (run as `<command> owner/repo N`),
+#   or by the ship.config itself where gate-merge.sh is installed or on PATH.
 # --review-cycle N: current review fix cycle count (0-based, default 0).
 #   When N >= MAX_REVIEW_CYCLES and review/decision is still failing or pending,
 #   it reaches for an --admin merge — refused under hard enforcement (below).
@@ -225,14 +227,22 @@ sys.exit(len(bad))
 " "$IGNORE_CHECKS"
 }
 
-# The machine's merge gate, when it owns this repo's merges: installed on this machine,
-# and the repo opted in with .agents/ship.config. Prints its path (#1172).
+# The merge gate that owns this repo's merges, as the command to run (#1172): the
+# ship.config `merge-gate` row, else an installed or PATH gate-merge.sh for a repo with one.
 _merge_gate() {
-  local bin
-  [ -f "$SCRIPT_DIR/../ship.config" ] || return 1
-  bin=$(CDPATH='' cd -P -- "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/bin" 2>/dev/null && pwd -P) || return 1
-  [ -f "$bin/gate-merge.sh" ] || return 1
-  printf '%s\n' "$bin/gate-merge.sh"
+  local bin declared cfg="$SCRIPT_DIR/../ship.config"
+  [ -f "$cfg" ] || return 1
+  declared=$(awk '$1 == "merge-gate" { sub(/^[ \t]*merge-gate[ \t]*/, ""); sub(/[ \t\r]*(#.*)?$/, ""); print; exit }' "$cfg")
+  if [ -n "$declared" ]; then
+    printf '%s\n' "$declared"
+    return 0
+  fi
+  bin=$(CDPATH='' cd -P -- "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/bin" 2>/dev/null && pwd -P) || bin=""
+  if [ -f "$bin/gate-merge.sh" ]; then
+    printf '%s\n' "$bin/gate-merge.sh"
+    return 0
+  fi
+  command -v gate-merge.sh
 }
 
 # The gate wants to be run as the whole command, so it is handed over, never called
@@ -241,7 +251,7 @@ _hand_to_merge_gate() {
   local gate nwo
   gate=$(_merge_gate) || return 0
   nwo=$(gh repo view --json nameWithOwner -q '.nameWithOwner' 2>/dev/null) || nwo="<owner/repo>"
-  echo "PR #$PR_NUMBER is ready, not merged. This machine's merge gate merges it; run exactly this, on its own:"
+  echo "PR #$PR_NUMBER is ready, not merged. This repo's merge gate merges it; run exactly this, on its own:"
   echo "  $gate $nwo $PR_NUMBER"
   exit 3
 }
@@ -442,7 +452,7 @@ _merge_with_retry() {
 
 _admin_merge() {
   if _merge_gate >/dev/null; then
-    echo "ERROR: no admin merge here — this machine's merge gate owns this repo's merges, and it has no override." >&2
+    echo "ERROR: no admin merge here — this repo's merge gate owns its merges, and it has no override." >&2
     return 1
   fi
   # Hard enforcement must bind, whatever the profile (ADR-031, superseding

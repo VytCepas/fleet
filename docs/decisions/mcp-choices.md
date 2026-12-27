@@ -1,7 +1,11 @@
-# ADR-002: MCP Choices
+---
+kind: decision-record
+owner: @VytCepas
+status: accepted
+date: 2026-06-28
+---
 
-**Date:** 2026-06-28
-**Status:** Accepted
+# MCP choices
 
 ## Context
 

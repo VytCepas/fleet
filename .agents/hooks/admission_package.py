@@ -311,9 +311,8 @@ def _extract_packages(remainder: str, ecosystem: str) -> list[str]:
                     name = name[: at_positions[1]]
             elif "@" in name:
                 name = name.split("@", 1)[0]
-        elif ecosystem == "crates":
-            if "@" in name:
-                name = name.split("@", 1)[0]
+        elif ecosystem == "crates" and "@" in name:
+            name = name.split("@", 1)[0]
         if name:
             packages.append(name)
     return packages

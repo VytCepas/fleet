@@ -51,7 +51,7 @@ decision-record	docs/decisions/	docs/decisions/<NNNN>-<slug>.md	path	kind owner 
 injection-rule	context-rules/<scope>/	context-rules/<scope>/<id>.md	path	event when	source	component	living	-	core,workload	-	D-43: order only where it matters
 hook	hooks/	hooks/<engine>/<engine>.sh; hooks/<event> (git); bin/<family>-<object>.<ext> (floor)	bin	-	source	component	living	-	core	-	§4: named for the event; D-88: a non-floor engine is a folder with its manifest and tests
 skill	skills/	skills/<family-or-domain>-<object>/SKILL.md	skill	name description	source	component	living	-	core,workload	-	D-35
-finding	-	a GitHub issue keyed <tier>/<id>	label	key fingerprint	report	element	living	-	core	-	§4; labels are <axis>:<value> (D-30)
+finding	-	a GitHub issue keyed <tier>/<id>	label	key fingerprint	report	element	living	-	core	-	§4; its labels are the finding axis of label-axes.tsv (D-110)
 lint-rule	standards/naming/	standards/naming/controls.tsv row	rule-id	id mode title	source	element	versioned	-	core	red-proof:1..*	D-62: a control of type lint
 fixture	fixtures/	fixtures/<family>/<subject>/	fixture	-	source	element	living	-	core,workload	-	§4
 eval	evals/	evals/<family>/<experiment>/	path	-	source	component	dated	-	core,personal	-	D-56: one experiment per folder

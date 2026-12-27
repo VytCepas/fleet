@@ -63,7 +63,9 @@ You (the agent) work on **feature/PR branches only — never push or commit to t
 
 `watch-pr.sh --merge` exits **1** for CI or merge failures, **2** when
 `review/decision` fails while review cycles remain, and **3** when the PR is ready
-and the machine's merge gate owns the merge: run the one command it prints, on its own.
+and the repo's merge gate owns the merge: run the one command it prints, on its own.
+A project scaffolded before the rename spells the scripts with underscores
+(`watch-pr.sh` had another name): run the one `ls .agents/scripts` shows.
 Treat any non-zero exit as
 unfinished work: inspect the printed failure, fix or retry, then rerun the
 workflow. Do not report a PR as merged unless the script exits 0 after printing

@@ -47,23 +47,24 @@ on:
     types: [created, edited, deleted]
   # PR comments (the review-response convention) are a reliable post-resolution
   # nudge. `issue_comment` also fires for plain issues; the job guards on that.
-  issue_comment:
+  issue_comment:  # zizmor: ignore[dangerous-triggers] no checkout, no comment text reaches a script
     types: [created]
   # A new commit needs its own status, or the required check is missing on the
   # head SHA and the PR is blocked with nothing to click.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
-permissions:
-  statuses: write
-  pull-requests: read
+permissions: {}
 
 jobs:
   set-review-status:
     name: Set review/decision status
+    permissions:
+      statuses: write
+      pull-requests: read
     # issue_comment fires for plain issues too; only PRs have a head SHA to
     # attach a commit status to (#719).
-    if: vars.CI_RUNS_ON == '' && (github.event_name != 'issue_comment' || github.event.issue.pull_request)
+    if: (vars.CI_RUNS_ON == '' || !github.event.repository.private) && (github.event_name != 'issue_comment' || github.event.issue.pull_request)
     runs-on: ubuntu-24.04
     steps:
       - name: Post commit status
@@ -108,7 +109,7 @@ jobs:
           # gh expands its `reviews` field to a selection that includes
           # reviews.nodes[].commit, and reading a commit object needs
           # contents:read. An explicit `permissions:` block sets every scope it
-          # does not list to none, and this workflow lists only statuses:write
+          # does not list to none, and this job lists only statuses:write
           # and pull-requests:read. On a PUBLIC repo commits are world-readable
           # so the selection resolves anyway and nobody notices; on a PRIVATE
           # repo it fails with

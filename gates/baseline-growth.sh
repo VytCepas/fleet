@@ -12,6 +12,13 @@
 #
 #   # baseline-growth-ok: <why, and the ticket>
 #
+# A file of counts (`10`, or `3 E501` per key) says so in a comment (yard#1202):
+#
+#   # baseline-counts: <what is counted>
+#
+# There a number may fall; a rise or a new key is growth. The line counts only once it is on the
+# base branch, so a change cannot turn a list of findings into counts and lower it in one step.
+#
 # A baseline that is NEW in a change that also adds this gate is a seed (yard#1154): the first
 # adoption records today's findings, reported as "seeded", needing no marker. Once the gate is on
 # the base, a new baseline with rows is growth like any other. A baseline DELETED with rows is
@@ -98,7 +105,14 @@ while IFS= read -r f; do
     notes_of "$f" >"$tmp/new.notes"
     [ -f "$tmp/old" ] && notes_of "$tmp/old" >"$tmp/old.notes" || : >"$tmp/old.notes"
     # rows the file now has more often than the base copy did (multiplicity, not membership)
-    awk 'FILENAME == ARGV[1] { have[$0]++; next } { seen[$0]++; if (seen[$0] > have[$0]) print }' \
+    # in a file its base copy declares as counts, a number is judged by its key instead: no more
+    # rows for the key, and no higher total
+    grep -qE '^[[:space:]]*#[[:space:]]*baseline-counts:[[:space:]]*[^[:space:]]' "$tmp/old.notes" && counts=1 || counts=0
+    awk -v counts="$counts" '
+      { count = (counts && $1 ~ /^[0-9]+$/ && length($1) < 16); key = $0; if (count) sub(/^[[:space:]]*[0-9]+[[:space:]]*/, "", key) }
+      FILENAME == ARGV[1] { have[$0]++; if (count) { rows[key]++; total[key] += $1 }; next }
+      count { left[key]++; sum[key] += $1; if (left[key] > rows[key] || sum[key] > total[key]) print; next }
+      { seen[$0]++; if (seen[$0] > have[$0]) print }' \
       "$tmp/old.body" "$tmp/new.body" >"$tmp/grew"
     why="grew ($(wc -l <"$tmp/grew" | tr -d ' ') new row(s))"
     grep -vxFf "$tmp/old.notes" "$tmp/new.notes" | grep -E "$MARK" >"$tmp/marker" || true

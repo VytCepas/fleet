@@ -41,9 +41,9 @@ by the declared plugin, identical in every project on that version (ADR-010).
 | Skill | Source | Description |
 |---|---|---|
 | add-command | plugin | Creates a new slash command (skill) that users can invoke with /name. Use when asked to add a command, automate a repeatable workflow step, or expose a task as a /name shortcut. |
-| add-decision-record | plugin | Records an architectural decision as a new ADR in .agents/docs/decisions/ using the MADR template. Use when a non-obvious design choice is made so future agents understand why. |
+| add-decision-record | plugin | Records an architectural decision as a new ADR in docs/decisions/ using the MADR template. Use when a non-obvious design choice is made so future agents understand why. |
 | add-hook | plugin | Adds a deterministic hook that fires automatically on tool events. Use when asked to enforce a rule on every commit, block a dangerous pattern, validate output, or gate any tool call. |
-| audit | plugin | Full project health audit — scans hooks, skills, scripts, rules, CI config, docs, and GitHub workflow for inconsistencies, broken references, and common mistakes. Creates a GitHub issue with findings and optionally starts fixing them. |
+| audit | plugin | Full project health audit of hooks, skills, scripts, rules, CI, docs and GitHub workflow. Reports findings; files an issue or fixes them only when asked. |
 | checkpoint | plugin | Checkpoint-and-clear — write a structured session handoff to a gitignored file so the user can /clear and resume from ~500 tokens instead of a re-sent long context |
 | create-issue | plugin | Creates a GitHub Issue with typed labels and structured planning metadata via create-issue.sh. Sub-skill invoked by start-task — do not call directly; use /start-task instead. |
 | diagram | plugin | Draw and iterate on diagrams with the user — system architecture, code structure, data models, flows, or idea sketches — as version-controlled Mermaid/DOT/Excalidraw source with live previews |
@@ -52,7 +52,7 @@ by the declared plugin, identical in every project on that version (ADR-010).
 | plan | in-tree | TDD-style planning — understand requirements, write tests first, then implement with numbered steps |
 | report-upstream-issue | plugin | Files a bug/issue in the right place — routes bugs in shared project-init machinery (hooks, CI templates, lifecycle scripts, board automation, rules, skills) upstream to the project-init repo so they are fixed once for every project, and keeps project-specific bugs local. Use whenever the user asks to report, register, or file a bug or issue. |
 | request-review | plugin | Marks a draft PR ready for review, moving it Draft → In Review and triggering board automation. Use when a draft PR is finished and ready for reviewers. |
-| review | plugin | Review staged or recent changes for bugs, style issues, and missed edge cases |
+| review | plugin | Quick review of staged or recent changes for bugs and edge cases. Use when asked to review code; a stronger review the environment offers comes first. |
 | save-memory | plugin | Save a fact to project memory for future sessions |
 | session-summary | plugin | Summarizes the current session and saves it to the vault. Use at the end of a work session to record completed work, decisions made, and open items for the next session. |
 | start-task | plugin | Creates a GitHub Issue, branch, and draft PR before implementation begins. Use before any non-trivial task to keep work traceable — one issue, one branch, one PR. |

@@ -1,3 +1,11 @@
 # doc baseline: findings the docs carried when the doc gate became a ratchet. id TAB path.
 # This file only SHRINKS: a line whose finding no longer occurs turns the gate red until it is
 # deleted; a new finding is fixed, never added here. Seed it once with: sh gates/doc-check.sh --seed
+doc.frontmatter-fields	docs/decisions/UPSTREAM.md
+doc.frontmatter-fields	docs/decisions/adr-003-fleet-engine.md
+doc.frontmatter-fields	docs/decisions/adr-004-shared-view-model.md
+doc.frontmatter-fields	docs/decisions/adr-005-cloud-control-plane.md
+doc.frontmatter-fields	docs/decisions/adr-006-autonomous-heal.md
+doc.frontmatter-fields	docs/decisions/adr-007-agent-orchestration.md
+doc.frontmatter-fields	docs/decisions/adr-008-heal-mode-policy-github-approval-plane.md
+# baseline-growth-ok: the December 2026 template upgrade moved these decision files here from .agents/docs, where the doc gate does not look (yard#1185)

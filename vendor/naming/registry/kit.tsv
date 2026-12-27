@@ -13,7 +13,8 @@
 #   id        <item>.<name>, unique
 #   item      register (ref: a path in schemas.tsv) | control (ref: a family, the id's first word, in controls.tsv) |
 #             tool (ref: a harbor file a repo runs) | check (ref: the repo's check register fragment) |
-#             template (ref: a file yard renders in the repo) | pin (ref: an axis of versions.tsv)
+#             template (ref: a file yard renders in the repo) | pin (ref: an axis of versions.tsv) |
+#             standard (ref: a standards/<topic>.md document; vendored yes copies it into vendor/naming/)
 #   kinds     space-separated repo-kinds.tsv ids that inherit the item, or * for every kind
 #   share     core (every system built from the core share, installed by harbor deploy) | hub (the platform repos: the control plane,
 #             the scaffolder and the fleet controller) | workload (the repos a team writes) | personal (one operator's own layer)
@@ -44,6 +45,8 @@ register.naming-families-tsv	register	naming-families.tsv?	*	workload	no	a repo'
 register.naming-schemas-tsv	register	naming-schemas.tsv?	*	workload	no	a repo's own overlay of the standard's rows; the repo writes it
 register.naming-exemptions-tsv	register	naming-exemptions.tsv?	*	workload	no	a repo's own exemptions; the repo writes it
 register.contracts-agents-tsv	register	contracts/agents.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
+register.contracts-agent-architectures-tsv	register	contracts/agent-architectures.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
+register.contracts-browser-script-tsv	register	contracts/browser-script.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-catalog-non-tools-tsv	register	contracts/catalog-non-tools.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-confinement-coverage-tsv	register	contracts/confinement-coverage.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-core-writes-allow-tsv	register	contracts/core-writes-allow.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
@@ -55,15 +58,18 @@ register.contracts-doc-folders-tsv	register	contracts/doc-folders.tsv	control-pl
 register.contracts-domain-allow-tsv	register	contracts/domain-allow.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-domain-repos-allow-tsv	register	contracts/domain-repos-allow.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-domain-terms-tsv	register	contracts/domain-terms.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
+register.contracts-eval-route-tsv	register	contracts/eval-route.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-event-kinds-tsv	register	contracts/event-kinds.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-event-rules-tsv	register	contracts/event-rules.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-fresh-checks-tsv	register	contracts/fresh-checks.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
+register.contracts-hook-latency-tsv	register	contracts/hook-latency.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-hooks-external-tsv	register	contracts/hooks-external.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-issue-taxonomy-tsv	register	contracts/issue-taxonomy.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-layers-tsv	register	contracts/layers.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-layout-map-tsv	register	contracts/layout-map.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-leak-patterns-tsv	register	contracts/leak-patterns.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-log-exempt-tsv	register	contracts/log-exempt.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
+register.contracts-hidden-character-exempt-tsv	register	contracts/hidden-character-exempt.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-obligation-kinds-tsv	register	contracts/obligation-kinds.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-port-paths-exempt-tsv	register	contracts/port-paths-exempt.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-redteam-baseline-tsv	register	contracts/redteam-baseline.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
@@ -84,23 +90,35 @@ register.contracts-confinement-mcp-tsv	register	contracts/confinement-mcp.tsv	co
 register.contracts-env-tsv	register	contracts/env.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-launchd-wall-exempt-tsv	register	contracts/launchd-wall-exempt.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-scheduled-checks-tsv	register	contracts/scheduled-checks.tsv?	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
+register.contracts-manual-jobs-tsv	register	contracts/manual-jobs.tsv	control-plane	hub	no	the jobs that no longer run by themselves and are answered by `harbor run`; a contract of the control plane, not inherited by a workload
+register.contracts-standard-coverage-tsv	register	contracts/standard-coverage.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.contracts-verbs-tsv	register	contracts/verbs.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
 register.policy-clauses-tsv	register	policy/clauses.tsv	control-plane	hub	no	the constitution as a register, one row per clause (harbor#1026); the control plane keeps it
 register.policy-enforcement-tsv	register	policy/enforcement.tsv	control-plane	hub	no	which control enforces which clause (harbor#1028); the control plane keeps it
+register.policy-unclaused-tsv	register	policy/unclaused.tsv	control-plane	hub	no	which new control serves no clause, and why (harbor#1848); the control plane keeps it
 register.schedule-exempt-tsv	register	schedule-exempt.tsv?	control-plane	hub	no	a control-plane register of repos whose scheduled workflows the box register does not carry (private layer)
 register.registries-context-baseline-tsv	register	registries/context-baseline.tsv?	control-plane	hub	no	a control-plane register (policy, hooks, evals, context)
 register.registries-context-ratchet-tsv	register	registries/context-ratchet.tsv	control-plane	hub	no	a control-plane register (policy, hooks, evals, context)
 register.registries-coverage-incidents-tsv	register	registries/coverage-incidents.tsv?	control-plane	hub	no	a control-plane register (policy, hooks, evals, context)
 register.agents-protected-paths-tsv	register	.agents/protected-paths.tsv	scaffolder fleet-controller workload data	workload	no	rendered by yard from its template
 register.agents-required-checks-tsv	register	.agents/required-checks.tsv	scaffolder fleet-controller workload data	workload	no	rendered by yard from its template
+register.agents-review-tiers-tsv	register	.agents/review-tiers.tsv	control-plane	hub	no	how much review a change owes (D-107); the control plane's own, not inherited by a workload
 register.context-rules-user-default-way-route-tsv	register	context-rules/user/default-way-route.tsv	control-plane	hub	no	a control-plane register (policy, hooks, evals, context)
+register.context-rules-user-library-first-tsv	register	context-rules/user/library-first.tsv	control-plane	hub	no	a control-plane register (policy, hooks, evals, context)
 register.hooks-manifest-tsv	register	hooks/*/manifest.tsv	control-plane	hub	no	a control-plane register (policy, hooks, evals, context)
-register.evals-skill-e5trap-corpus-manifest-tsv	register	evals/skill/e5trap/corpus-manifest.tsv?	control-plane	hub	no	a control-plane register (policy, hooks, evals, context)
-register.evals-context-e11live-rows-tsv	register	evals/context/e11live/rows.tsv?	control-plane	hub	no	a control-plane register (policy, hooks, evals, context)
 register.vendored-registry-tsv	register	vendor/naming/registry/*.tsv	*	core	no	the vendored copy itself: it is the delivery of the rows above, not an item to deliver
 register.vendored-manifest-tsv	register	vendor/naming/MANIFEST.tsv	*	core	no	the vendored copy itself: it is the delivery of the rows above, not an item to deliver
+register.vendored-scaffolder-manifest-tsv	register	vendor/scaffolder/MANIFEST.tsv	*	core	no	the scaffolder templates a member laptop renders, vendored with their hashes (bin/standard-vendor-scaffolder.sh)
 register.kit	register	standards/naming/kit.tsv	*	core	yes	the standard's own register; yard vendors it into every repo
 register.contracts-systems	register	contracts/systems.tsv	control-plane	core	no	the systems harbor dispatches; installed beside the harbor command
+register.contracts-support-upterm-tsv	register	contracts/support-upterm.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
+register.contracts-member-github-mcp-tsv	register	contracts/member-github-mcp.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
+register.contracts-operator-only-tsv	register	contracts/operator-only.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
+register.contracts-hub-vocabulary-tsv	register	contracts/hub-vocabulary.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
+register.contracts-member-context-rules-tsv	register	contracts/member-context-rules.tsv	control-plane	hub	no	the context rules that ship to a member laptop; a contract of the control plane's tools, not inherited by a workload
+register.contracts-member-guards-tsv	register	contracts/member-guards.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
+register.contracts-risk-tiers-tsv	register	contracts/risk-tiers.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
+register.contracts-name-create-tsv	register	contracts/name-create.tsv	control-plane	core	no	the commands that create a credential name; the inject installer puts it on this box, not in a repo
 control.name	control	name	*	core	yes	judged in every repo by the vendored lint-name.sh
 control.skill	control	skill	control-plane	hub	no	engine lives in harbor; a repo inherits the verdict through the fleet audit, not the engine
 control.standard	control	standard	control-plane scaffolder fleet-controller	hub	no	engine lives in harbor; a repo inherits the verdict through the fleet audit, not the engine
@@ -120,7 +138,11 @@ control.git	control	git	control-plane	hub	no	engine lives in harbor; a repo inhe
 control.ci	control	ci	control-plane	hub	no	engine lives in harbor; a repo inherits the verdict through the fleet audit, not the engine
 control.event	control	event	control-plane	hub	no	engine lives in harbor; a repo inherits the verdict through the fleet audit, not the engine
 control.check	control	check	control-plane	hub	no	engine lives in harbor; a repo inherits the verdict through the fleet audit, not the engine
+control.status	control	status	control-plane	hub	no	engine lives in harbor; a repo inherits the verdict through the fleet audit, not the engine
 control.module	control	module	control-plane	hub	no	engine lives in harbor; a repo inherits the verdict through the fleet audit, not the engine
+control.hub	control	hub	control-plane	hub	no	engine lives in harbor; a repo inherits the verdict through the fleet audit, not the engine
+control.member	control	member	control-plane	hub	no	engine lives in harbor; a repo inherits the verdict through the fleet audit, not the engine
+control.access	control	access	control-plane	hub	no	engine lives in harbor; a repo inherits the verdict through the fleet audit, not the engine
 tool.lint-name	tool	bin/lint-name.sh	*	core	yes	vendored into vendor/naming/ so the repo judges itself offline
 tool.lint-renderer	tool	bin/lint-renderer.sh	*	core	yes	vendored into vendor/naming/ so the repo judges itself offline
 tool.library-log	tool	bin/library-log.sh	*	core	yes	vendored into vendor/naming/ so the repo judges itself offline
@@ -143,3 +165,6 @@ pin.runtime	pin	runtime	scaffolder fleet-controller workload data	core	yes	versi
 pin.tool	pin	tool	scaffolder fleet-controller workload data	core	yes	versions.tsv rows of this axis reach the repo through the vendored register
 pin.library	pin	library	workload	core	yes	versions.tsv rows of this axis reach the repo through the vendored register
 pin.action	pin	action	scaffolder fleet-controller workload data	core	yes	versions.tsv rows of this axis reach the repo through the vendored register
+register.contracts-bq-schema-tsv	register	contracts/bq-schema.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
+register.contracts-bq-values-tsv	register	contracts/bq-values.tsv	control-plane	hub	no	a contract of the control plane's tools; not inherited by a workload
+standard.code-design	standard	standards/code-design.md	*	core	yes	the code-design standard (harbor#1809): every repo reads how code is designed from its own vendored copy

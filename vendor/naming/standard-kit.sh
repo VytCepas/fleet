@@ -5,6 +5,7 @@
 #                                              control family in controls.tsv has a row, and every row names something that exists
 #   sh standard-kit.sh --render <kind>         the kind's items as TSV: id item ref share vendored (yard renders exactly these)
 #   sh standard-kit.sh --package               the vendored package yard copies: <path in vendor/naming> TAB <source in harbor>
+#                                              (vendored=yes tool, standard and standards/naming register rows)
 #   sh standard-kit.sh --carries <repo> [--kind <kind>]   does the repo hold every item its kind lists (the kind is the
 #                                              repo-kind: line of .agents/config.yaml unless given)
 #   sh standard-kit.sh --core                  the core-share registers under standards/naming, one file name per line (what a clean box gets)
@@ -68,7 +69,7 @@ case "$MODE" in
 
 --package)
   # The vendored package, derived from the kit: tools and registers with vendored=yes. The source of a register is its schemas.tsv path.
-  rows "$KIT" | awk -F'\t' '$6 == "yes" && $2 == "tool" { n = split($3, p, "/"); printf "%s\t%s\n", p[n], $3 }
+  rows "$KIT" | awk -F'\t' '$6 == "yes" && ($2 == "tool" || $2 == "standard") { n = split($3, p, "/"); printf "%s\t%s\n", p[n], $3 }
     $6 == "yes" && $2 == "register" && $3 ~ /^standards\/naming\/[^*?]+\.tsv$/ { n = split($3, p, "/"); printf "registry/%s\t%s\n", p[n], $3 }'
   exit 0 ;;
 
@@ -112,14 +113,14 @@ case "$MODE" in
   comm -13 "$F.regs" "$F.kregs" | while IFS= read -r _x; do say "kit names the register $_x and schemas.tsv has no such row"; done
   comm -23 "$F.fams" "$F.kfams" | while IFS= read -r _x; do say "control family $_x has no kit row (add a control row to standards/naming/kit.tsv)"; done
   comm -13 "$F.fams" "$F.kfams" | while IFS= read -r _x; do say "kit names the control family $_x and controls.tsv has none"; done
-  rows "$KIT" | awk -F'\t' -v kinds="$F.kinds" -v axes="$F.axes" -v bin="$ROOT/bin" '
+  rows "$KIT" | awk -F'\t' -v kinds="$F.kinds" -v axes="$F.axes" -v bin="$ROOT/bin" -v std="$ROOT/standards" '
     BEGIN { while ((getline l < kinds) > 0) K[l] = 1; while ((getline l < axes) > 0) A[l] = 1
-            split("register control tool check template pin", it, " "); for (i in it) IT[it[i]] = 1
+            split("register control tool check template pin standard", it, " "); for (i in it) IT[it[i]] = 1
             split("core hub workload personal", sh, " "); for (i in sh) SH[sh[i]] = 1 }
     { id = $1
       if (NF != 7) { printf "kit: row %s has %d columns, not 7\n", (id == "" ? "?" : id), NF; next }
       if (seen[id]++) printf "kit: id %s is used twice\n", id
-      if (!($2 in IT)) printf "kit: %s names an item %s outside register, control, tool, check, template, pin\n", id, $2
+      if (!($2 in IT)) printf "kit: %s names an item %s outside register, control, tool, check, template, pin, standard\n", id, $2
       if (index(id, $2 ".") != 1) printf "kit: %s does not start with its item %s.\n", id, $2
       if (!($5 in SH)) printf "kit: %s names the share %s outside core, hub, workload, personal\n", id, $5
       if ($6 != "yes" && $6 != "no") printf "kit: %s has vendored %s, not yes or no\n", id, $6
@@ -127,6 +128,7 @@ case "$MODE" in
       n = split($4, a, " "); for (i = 1; i <= n; i++) if (a[i] != "*" && !(a[i] in K)) printf "kit: %s names the repo kind %s and repo-kinds.tsv has no such id\n", id, a[i]
       if ($2 == "pin" && !($3 in A)) printf "kit: %s names the axis %s and versions.tsv has no row of it\n", id, $3
       if ($2 == "tool") { if ($3 !~ /^bin\/[^\/]+$/) printf "kit: %s ref %s is not a bin/ file\n", id, $3; else { f = $3; sub(/^bin\//, "", f); if (system("test -d \"" bin "\" && ! test -f \"" bin "/" f "\"") == 0) printf "kit: %s names bin/%s and the tree has no such file\n", id, f } }
+      if ($2 == "standard") { if ($3 !~ /^standards\/[^\/]+\.md$/) printf "kit: %s ref %s is not a standards/<topic>.md file\n", id, $3; else { f = $3; sub(/^standards\//, "", f); if (system("test -d \"" std "\" && ! test -f \"" std "/" f "\"") == 0) printf "kit: %s names standards/%s and the tree has no such file\n", id, f } }
       if ($6 == "yes" && $2 == "register" && $3 !~ /^(standards\/naming|vendor\/naming)\//) printf "kit: %s is vendored yes and %s is not a register the package carries\n", id, $3
       if ($6 == "yes" && ($2 == "check" || $2 == "template")) printf "kit: %s is a %s: yard renders it, so vendored is no\n", id, $2 }' >> "$F.f"
   _n="$(grep -c . "$F.f" || :)"
@@ -137,19 +139,21 @@ case "$MODE" in
 --carries)
   [ -d "$REPO" ] || die "no such directory: $REPO"
   REPO="$(CDPATH= cd -- "$REPO" && pwd -P)"
-  if [ -z "$KIND" ]; then KIND="$(sed -n 's/^repo-kind:[[:space:]]*//p' "$REPO/.agents/config.yaml" 2>/dev/null | head -n 1 | tr -d "\"' \r")"; fi
+  if [ -z "$KIND" ]; then KIND="$(sed -n "s/^repo-kind:[[:space:]]*[\"']\{0,1\}\([^\"'#[:space:]]*\).*/\1/p" "$REPO/.agents/config.yaml" 2>/dev/null | head -n 1)"; fi
   [ -n "$KIND" ] || { log_fail "$REPO declares no repo-kind (its .agents/config.yaml has no repo-kind: line)"; log_fix "add 'repo-kind: <kind>' to .agents/config.yaml, or pass --kind"; log_end || :; exit 3; }
-  V="$REPO/vendor/naming"
+  P=vendor/naming   # the scaffolder keeps the package where it scaffolds it from (contracts/seams.tsv, naming-package-yard)
+  [ "$KIND" != scaffolder ] || [ -d "$REPO/$P" ] || P=templates/base/vendor/naming
+  V="$REPO/$P"
   F="${TMPDIR:-/tmp}/standard-kit.$$"; : > "$F.f"; N=0
   kit_rows "$KIND" > "$F.rows"
   [ -s "$F.rows" ] || { log_fail "kit.tsv lists nothing for the kind '$KIND'"; log_fix "sh $0 --render $KIND"; rm -f "$F".*; log_end || :; exit 3; }
   while IFS="$TAB" read -r _id _item _ref _share _vend; do
     N=$((N + 1)); _miss=''
     case "$_item" in
-      register) [ "$_vend" = yes ] && { _b="${_ref##*/}"; [ -f "$V/registry/$_b" ] || _miss="vendor/naming/registry/$_b"; } ;;
-      tool)     [ "$_vend" = yes ] && { _b="${_ref##*/}"; [ -f "$V/$_b" ] || _miss="vendor/naming/$_b"; } ;;
-      control)  [ "$_vend" = yes ] && { awk -F'\t' -v f="$_ref." 'index($1, f) == 1 { found = 1 } END { exit !found }' "$V/registry/controls.tsv" 2>/dev/null || _miss="a $_ref.* row in vendor/naming/registry/controls.tsv"; } ;;
-      pin)      awk -F'\t' -v a="$_ref" '$2 == a { found = 1 } END { exit !found }' "$V/registry/versions.tsv" 2>/dev/null || _miss="a $_ref row in vendor/naming/registry/versions.tsv" ;;
+      register) [ "$_vend" = yes ] && { _b="${_ref##*/}"; [ -f "$V/registry/$_b" ] || _miss="$P/registry/$_b"; } ;;
+      tool|standard) [ "$_vend" = yes ] && { _b="${_ref##*/}"; [ -f "$V/$_b" ] || _miss="$P/$_b"; } ;;
+      control)  [ "$_vend" = yes ] && { awk -F'\t' -v f="$_ref." 'index($1, f) == 1 { found = 1 } END { exit !found }' "$V/registry/controls.tsv" 2>/dev/null || _miss="a $_ref.* row in $P/registry/controls.tsv"; } ;;
+      pin)      awk -F'\t' -v a="$_ref" '$2 == a { found = 1 } END { exit !found }' "$V/registry/versions.tsv" 2>/dev/null || _miss="a $_ref row in $P/registry/versions.tsv" ;;
       template|check) [ -e "$REPO/$_ref" ] || _miss="$_ref" ;;
     esac
     [ -z "$_miss" ] || printf 'kit: %s lacks %s\n' "$_id" "$_miss" >> "$F.f"

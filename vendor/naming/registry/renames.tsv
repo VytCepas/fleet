@@ -16,13 +16,17 @@
 # COLUMNS  id <TAB> old <TAB> new <TAB> surface <TAB> wave <TAB> remove_by <TAB> reason
 #   id         rename-NNNN, unique, never reused
 #   old, new   repo-relative paths of one tracked file; each appears in one row at most
-#   surface    the lint-name.sh surface the new name is judged on (bin, path, env); the codemod refuses
+#   surface    the lint-name.sh surface the new name is judged on (bin, path, env, secret); the codemod refuses
 #              a row whose new name has any finding. An env row names env:NAME twice and moves no file.
 #              Other surfaces (launchd, check-id) are rows the codemod does not apply yet: it exits 3, unchecked.
 #   wave       the harbor#961 wave label (W1 … W6b); --wave selects by it
 #   remove_by  - (a plain rename). A date asks for the old name to keep working until then: a bin or path
 #              row leaves a symlink at the old path (a bin/*.sh also gets a marked line in CONTRACTS/cli.md and CONTRACTS/idle-tools.txt),
 #              an env row reads both names (the new, then the old).
+#              A secret row (old secret:<ref>, harbor#978) is a bin/secret ref: bin/access.sh and bin/secret treat both
+#              names as one credential until remove_by, `harbor access move <old>` copies the stored value, and the
+#              codemod moves nothing. Only a ref core code reads is renamed here; a ref a workload reads, or one that names a client or a
+#              workload vendor, is renamed in the private <access>/renames.tsv (lint.domain, the leak gate).
 #              Past the date the next --apply removes the shim or collapses the dual reads.
 #   reason     why the new name, from the mapping row
 id	old	new	surface	wave	remove_by	reason
@@ -739,7 +743,7 @@ rename-0710	tests/floor/floor.worklog-test.sh	tests/admission/baseline/worklog.t
 rename-0711	tests/floor/git-verbs-test.sh	tests/admission/git/verbs.test.sh	path	W2	-	test path follows tests/<family>/<subject>/<aspect>.test.<ext> (D-14); family is the subject script's new family
 rename-0712	tests/floor/marker-backfill/output-contract.test.sh	tests/scope/marker-backfill/output-contract.test.sh	path	W2	-	test path follows tests/<family>/<subject>/<aspect>.test.<ext> (D-14); family is the subject script's new family
 rename-0713	tests/floor/marker-test.sh	tests/scope/marker/marker.test.sh	path	W2	-	test path follows tests/<family>/<subject>/<aspect>.test.<ext> (D-14); family is the subject script's new family
-rename-0714	tests/floor/mutation-tier-test.sh	tests/admission/mutation-tier/mutation-tier.test.sh	path	W2	-	test path follows tests/<family>/<subject>/<aspect>.test.<ext> (D-14); family is the subject script's new family
+rename-0714	tests/floor/mutation-tier-test.sh	tests/admission/write-tier/write-tier.test.sh	path	W2	-	test path follows tests/<family>/<subject>/<aspect>.test.<ext> (D-14); family is the subject script's new family
 rename-0715	tests/floor/normalize-test.sh	tests/admission/normalize/normalize.test.sh	path	W2	-	test path follows tests/<family>/<subject>/<aspect>.test.<ext> (D-14); family is the subject script's new family
 rename-0716	tests/floor/pass-score/output-contract.test.sh	tests/eval/pass-score/output-contract.test.sh	path	W2	-	test path follows tests/<family>/<subject>/<aspect>.test.<ext> (D-14); family is the subject script's new family
 rename-0717	tests/floor/recover-test.sh	tests/deploy/restore/recover.test.sh	path	W2	-	test path follows tests/<family>/<subject>/<aspect>.test.<ext> (D-14); family is the subject script's new family
@@ -941,7 +945,7 @@ rename-0912	bin/marker-backfill.sh	bin/scope-marker-backfill.sh	bin	W3	-	declare
 rename-0913	bin/merge-check.sh	bin/gate-merge-check.sh	bin	W3	2026-11-15	refuses a merge without a green verdict
 rename-0914	bin/merged-check.sh	bin/gate-merged-check.sh	bin	W3	2026-11-15	is this branch's work already in base
 rename-0915	bin/module-shape.sh	bin/lint-module-shape.sh	bin	W3	-	measures the module-shape questions; sits beside lint-module.sh
-rename-0916	bin/mutation-tier.sh	bin/admission-mutation-tier.sh	bin	W3	-	classifies a path by what writing it lets an agent do
+rename-0916	bin/mutation-tier.sh	bin/admission-write-tier.sh	bin	W3	-	classifies a path by what writing it lets an agent do
 rename-0917	bin/observe-report.sh	bin/admission-observe-report.sh	bin	W3	2026-11-15	reads the decision ledger
 rename-0918	bin/pass-score.sh	bin/eval-pass-score.sh	bin	W3	2026-11-15	confidence gating over adversarial passes
 rename-0919	bin/plan-status.sh	bin/status-plan-generate.sh	bin	W3	-	derives docs/generated/plan.md from falsifiers
@@ -1327,3 +1331,9 @@ rename-1511	context-rules/harbor/post-merge-state.md	context-rules/platform/post
 rename-1514	skills/doc-learning-artifact/kit/wgtest.py	skills/doc-learning-artifact/kit/widgets_check.py	path	W5e	-	wgtest is in no registry; it checks the widgets, as check.py checks the page; operator 2026-11-03 (harbor#1097)
 rename-1515	skills/doc-learning-artifact/kit/widgets/zz-mount.js	skills/doc-learning-artifact/kit/widgets/mount.js	path	W5e	-	zz is in no registry; nothing orders the widgets by file name (build.py takes none), so mount; operator 2026-11-03 (harbor#1097)
 rename-1575	.agents/ship.conf	.agents/ship.config	path	W5e	-	conf is an unregistered abbreviation of config (aliases.tsv, D-81); the runner reads ship.config, then ship.conf, until remove_by; operator 2026-11-03 (harbor#1097); no shim: a shim path is itself an unregistered name, so the old path goes now (the box deploys the new tree whole; workloads' ship.conf is read as ship.config by the runner until 2026-11-15)
+rename-1576	secret:gcloud-store	harbor-gcloud-operator-store	secret	S1	2027-01-15	D-36 (harbor#978): <system>-<service>-<identity>-<purpose>; bin/secret serves both names until remove_by, and harbor access move copies the stored value; the snapshot of the operator gcloud logins
+rename-1582	secret:playwright-extension-token	harbor-playwright-operator-extension	secret	S1	2027-01-15	D-36 (harbor#978): <system>-<service>-<identity>-<purpose>; bin/secret serves both names until remove_by, and harbor access move copies the stored value; the extension token of the operator Chrome profile
+rename-1585	secret:worklog-token	harbor-github-vytcepas-worklog-push	secret	S1	2027-01-15	D-36 (harbor#978): <system>-<service>-<identity>-<purpose>; bin/secret serves both names until remove_by, and harbor access move copies the stored value; the fine-grained token that pushes the work log
+rename-1586	check:push.review	check:gate.push-review	check-id	W5c	2027-01-15	check id is <family>.<object>, the family of the script that runs it: gate-push.sh is the gate family (harbor#1809); the old id is read as this one by lint-findings (receipts, finding keys) until remove_by
+rename-1589	fixtures/mutation-tier/cases.json	fixtures/write-tier/cases.json	path	W5c	-	fixture follows its tool: mutation tier collides with mutation testing (skills/test-strength/bin/prove.sh); the tool tiers what a WRITE to a config path lets an agent do (harbor#1833 R6)
+rename-1590	docs/explanation/code-cases/bin-admission-mutation-tier.md	docs/explanation/code-cases/bin-admission-write-tier.md	path	W5c	-	code case follows its tool: mutation tier collides with mutation testing (skills/test-strength/bin/prove.sh); the tool tiers what a WRITE to a config path lets an agent do (harbor#1833 R6)

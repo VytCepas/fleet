@@ -15,6 +15,8 @@
 #   log_end                       "<tool>: N ok, M failed, K warnings", then "log: <path>"; returns 0 iff M is 0
 #   log_receipt <dir> <id> <status> [subject...]   a check's receipt for the finding ledger (harbor#896)
 #   receipt_dir [config-dir]      the one receipt dir a writer passes to log_receipt and the reconcile reads
+#   path_phys <path>              its physical path (every link followed), the path itself when it is not a directory (harbor#1860)
+#   path_phys_dir <dir>           the same for a directory that must exist: prints nothing and fails when it cannot be entered
 #   slug_of_url <url>             owner/name of a github.com remote (https, git@ or ssh spelling), nothing for any other URL
 #   slug_valid <owner/name>       0 when it is exactly two github-shaped segments
 #   repo_slug [dir]               owner/name of the repository THIS harbor is, for the script in <dir> (default: the caller's own
@@ -171,6 +173,9 @@ log_receipt() {
     && mv -f "$_rt" "$_rd/$_ri.json" 2>/dev/null \
     || { rm -f "$_rt" 2>/dev/null; return 1; }
 }
+
+path_phys() { CDPATH='' cd -P -- "$1" 2>/dev/null && pwd -P || printf '%s' "$1"; } # <path>
+path_phys_dir() { (CDPATH='' cd -- "$1" 2>/dev/null && pwd -P); } # <dir>
 
 # ── this repository's own name (harbor#1149) ────────────────────────────────
 # A tool that names harbor's own repository (the CI reads, the gate's fetch) asks here, so no script spells it and a clone

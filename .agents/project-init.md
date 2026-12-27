@@ -2,7 +2,7 @@
 
 > Cross-project orchestration layer for agentic development
 
-Scaffolded with [project-init](https://github.com/VytCepas/project-init) on 2026-06-28.
+Scaffolded with [project-init](https://github.com/VytCepas/yard) on 2026-06-28.
 
 | | |
 |---|---|
@@ -12,8 +12,8 @@ Scaffolded with [project-init](https://github.com/VytCepas/project-init) on 2026
 
 ## Workflow
 
-1. **Start of session** — read [`memory/MEMORY.md`](../.agents/memory/MEMORY.md), then check [`.agents/docs/decisions/`](../.agents/docs/decisions/) for relevant decisions.
-2. **During work** — permanent decisions → [`.agents/docs/decisions/`](../.agents/docs/decisions/); reusable facts → [`memory/`](../.agents/memory/).
+1. **Start of session** — read [`memory/MEMORY.md`](../.agents/memory/MEMORY.md), then check [`docs/decisions/`](../docs/decisions/) for relevant decisions.
+2. **During work** — permanent decisions → [`docs/decisions/`](../docs/decisions/); reusable facts → [`memory/`](../.agents/memory/).
 
 ## Tools
 
@@ -22,17 +22,6 @@ Slash commands: `/status` (git state, recent commits, open TODOs), `/review` (st
 Hooks run automatically (from the `project-init-workflow` plugin; the list is in `CAPABILITIES.md`). Secret scanning and lifecycle gating are git hooks (`.agents/scripts/install-hooks.sh`) mirrored in CI.
 
 **Rules** (`.agents/rules/`): per-filetype conventions. Claude Code reads the copy in `.claude/rules/` and loads a rule when the session reads a matching file.
-
-## Coding standards
-
-- No comments unless the WHY is non-obvious.
-- No premature abstractions (three similar lines before extracting), no error handling for impossible scenarios, no backwards-compatibility shims.
-- Prefer editing existing files over creating new ones.
-
-## Test-first for design
-
-When a task shapes an interface or a fix, drive it with `/plan`: acceptance tests first (red), commit them, implement until green, lint.
-Test conventions: one assertion per test, `test_<unit>_<scenario>`, `uv run pytest`. Real DB/API instances, no mocks.
 
 ## GitHub lifecycle
 

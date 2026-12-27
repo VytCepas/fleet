@@ -9,7 +9,7 @@ The import line must stay bare: Claude expands `@path` only, never a link, backt
 
 - **Only in a session started here.** Run `claude` from this directory; elsewhere none of this project's settings, hooks or plugins load.
 - **From `.claude/`, not `.agents/`.** Claude Code reads its config from `.claude/`, a copy generated from `.agents/`, and does not read `.agents/` itself.
-- **Skills and hooks come from project-scoped plugins** (`project-init-workflow`, `project-init-lifecycle`). For every session: `claude plugin marketplace add VytCepas/project-init`, then `claude plugin install project-init-workflow@project-init --scope user` (and `project-init-lifecycle@project-init`).
+- **Skills and hooks come from project-scoped plugins** (`project-init-workflow`, `project-init-lifecycle`). For every session: `claude plugin marketplace add VytCepas/yard`, then `claude plugin install project-init-workflow@project-init --scope user` (and `project-init-lifecycle@project-init`).
 
 ## Compact Instructions
 
@@ -18,4 +18,4 @@ When compacting this conversation, preserve:
 - Files modified in this session (list by path)
 - Test results: pass/fail count and any failing test names
 - Unresolved errors or lint failures
-- Any decisions made that aren't yet committed to `.agents/docs/decisions/`
+- Any decisions made that aren't yet committed to `docs/decisions/`

@@ -22,5 +22,6 @@ include reproduction steps and the affected version or commit.
 ## Scope notes
 
 Secrets must never be committed — the scaffolded pre-commit hook runs a
-gitleaks scan, and CI re-checks. If you find a leaked credential in the
+gitleaks scan (and refuses the commit when gitleaks is missing), and CI
+re-checks. If you find a leaked credential in the
 history, report it privately first so it can be rotated before disclosure.
