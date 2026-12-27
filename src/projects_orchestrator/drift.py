@@ -4,8 +4,9 @@ project-init records a ``scaffold.manifest`` (file → SHA-256) in every
 child's ``.claude/config.yaml``. Comparing the working tree against those
 hashes answers "has this project locally diverged from its scaffold?"
 offline and without project-init installed. An owner who means to keep an edit
-records that content's hash under ``drift.accepted`` (path → SHA-256); the file
-is then reported apart, until it changes again (#352). Hook health answers "are the
+records that content's hash under ``drift.accepted`` (path → SHA-256, or a row with a
+reason, which can also accept a deletion); the file is then reported apart, until it
+changes again (#352, #383). Hook health answers "are the
 repo's git hooks actually active in this clone?" — enforcement that exists
 only in ``.github/hooks/`` but not ``.git/hooks/`` is enforcement that
 never runs. Both never raise.
@@ -37,8 +38,8 @@ class DriftReport:
         project: Project name.
         status: ``clean`` | ``drift`` | ``no-manifest``.
         modified: Scaffolded files whose content hash changed.
-        accepted: Changed files whose current content the repo has accepted;
-            they are not drift.
+        accepted: Changed or deleted files whose current state the repo has
+            accepted; they are not drift.
         missing: Scaffolded files that no longer exist.
         total: Number of files the manifest covers.
     """
@@ -59,8 +60,8 @@ class DriftReport:
         return "none" if changed == 0 else f"{changed} file{'s' if changed != 1 else ''}"
 
 
-def _load_block(config_path: Path, block: str, key: str) -> dict[str, str]:
-    """Read the string mapping ``<block>.<key>`` from the project config; empty on failure."""
+def _load_block(config_path: Path, block: str, key: str) -> dict[str, object]:
+    """Read the mapping ``<block>.<key>`` from the project config; empty on failure."""
     try:
         raw = yaml.safe_load(config_path.read_text(encoding="utf-8", errors="replace"))
     except (OSError, yaml.YAMLError) as exc:
@@ -70,20 +71,45 @@ def _load_block(config_path: Path, block: str, key: str) -> dict[str, str]:
     mapping = outer.get(key) if isinstance(outer, dict) else None
     if not isinstance(mapping, dict):
         return {}
-    return {str(k): str(v) for k, v in mapping.items()}
+    return {str(k): v for k, v in mapping.items()}
 
 
 def _load_manifest(config_path: Path) -> dict[str, str]:
     """Read ``scaffold.manifest`` from the project config; empty on failure."""
-    return _load_block(config_path, "scaffold", "manifest")
+    return {k: str(v) for k, v in _load_block(config_path, "scaffold", "manifest").items()}
 
 
-def _sha256(path: Path) -> str | None:
+def _load_accepted(config_path: Path) -> tuple[dict[str, str], set[str]]:
+    """Read ``drift.accepted`` as (path → accepted hash, paths accepted as deleted).
+
+    A row is a plain hash, ``{sha256: …}`` or ``{deleted: true}`` (#383); any other shape
+    accepts nothing. A ``reason`` is not read here: the project's own drift gate requires it.
+    """
+    hashes: dict[str, str] = {}
+    deleted: set[str] = set()
+    for path, row in _load_block(config_path, "drift", "accepted").items():
+        digest = row.get("sha256") if isinstance(row, dict) else row
+        # an unquoted hash of digits only is a number to YAML
+        if isinstance(digest, (str, int)) and not isinstance(digest, bool):
+            hashes[path] = str(digest).lower()
+        elif isinstance(row, dict) and row.get("deleted") is True:
+            deleted.add(path)
+    return hashes, deleted
+
+
+def _gate_hash(path: Path) -> str | None:
+    """Hash one file as Yard's drift gate does: text with LF line ends, shell files as they are."""
+    shell = path.suffix == ".sh" or path.parent.as_posix().endswith(".github/hooks")
+    return _sha256(path, as_lf=not shell)
+
+
+def _sha256(path: Path, *, as_lf: bool = False) -> str | None:
     """Hash one file; ``None`` when unreadable or implausibly large."""
     try:
         if path.stat().st_size > _MAX_HASH_BYTES:
             return None
-        return hashlib.sha256(path.read_bytes()).hexdigest()
+        data = path.read_bytes()
+        return hashlib.sha256(data.replace(b"\r\n", b"\n") if as_lf else data).hexdigest()
     except OSError as exc:
         _log.debug("cannot hash %s: %r", path, exc)
         return None
@@ -103,14 +129,15 @@ def compute_drift(descriptor: ProjectDescriptor) -> DriftReport:
     if not manifest:
         return DriftReport(project=descriptor.name, status="no-manifest")
 
-    allowed = _load_block(descriptor.config_path, "drift", "accepted")
+    allowed, gone = _load_accepted(descriptor.config_path)
     modified: list[str] = []
     missing: list[str] = []
     accepted: list[str] = []
     for relpath, expected in sorted(manifest.items()):
         target = descriptor.path / relpath
         if not target.is_file():
-            missing.append(relpath)
+            deleted = relpath in gone and not target.exists() and not target.is_symlink()
+            (accepted if deleted else missing).append(relpath)
             continue
         actual = _sha256(target)
         # A tracked file we cannot hash (too large or unreadable) cannot match
@@ -118,7 +145,8 @@ def compute_drift(descriptor: ProjectDescriptor) -> DriftReport:
         # than silently "clean", which would hide a real divergence.
         if actual == expected.lower():
             continue
-        kept = actual is not None and actual == allowed.get(relpath, "").lower()
+        row = allowed.get(relpath)
+        kept = row is not None and actual is not None and row in (actual, _gate_hash(target))
         (accepted if kept else modified).append(relpath)
 
     status = "clean" if not modified and not missing else "drift"

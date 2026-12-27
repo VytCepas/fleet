@@ -12,7 +12,7 @@ from conftest import git_init, make_project, make_project_v2
 from projects_orchestrator.__main__ import main
 from projects_orchestrator.controller import ControllerContext, Intent, dispatch
 from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.drift import compute_drift, hook_health
+from projects_orchestrator.drift import _load_accepted, compute_drift, hook_health
 from projects_orchestrator.registry import FleetConfig
 
 CONFIG_WITH_MANIFEST = """\
@@ -229,10 +229,90 @@ def test_accepting_content_does_not_excuse_a_deleted_file(fleet_dir: Path) -> No
     assert (report.status, report.missing, report.accepted) == ("drift", ("README.md",), ())
 
 
+def _row(row: str) -> str:
+    return f"\ndrift:\n  accepted:\n    README.md: {row}\n"
+
+
+_OURS = hashlib.sha256(b"ours").hexdigest()
+
+
+def test_a_row_with_a_reason_accepts_the_same_content(fleet_dir: Path) -> None:
+    block = _row(f'{{sha256: {_OURS}, reason: "our own text"}}')
+    report = compute_drift(_accepting(fleet_dir, "ours", block))
+    assert (report.status, report.modified, report.accepted) == ("clean", (), ("README.md",))
+
+
+def test_a_row_with_a_reason_is_drift_again_after_another_edit(fleet_dir: Path) -> None:
+    block = _row(f'{{sha256: {_OURS}, reason: "our own text"}}')
+    report = compute_drift(_accepting(fleet_dir, "ours, edited", block))
+    assert (report.status, report.modified, report.accepted) == ("drift", ("README.md",), ())
+
+
+def test_an_unquoted_hash_of_digits_is_still_a_hash(tmp_path: Path) -> None:
+    digits = "1234567890" * 6 + "1234"
+    config = tmp_path / "config.yaml"
+    config.write_text(f"drift:\n  accepted:\n    a: {digits}\n    b: {{sha256: {digits}}}\n")
+    assert _load_accepted(config) == ({"a": digits, "b": digits}, set())
+
+
+def test_a_deleted_row_accepts_a_file_that_is_gone(fleet_dir: Path) -> None:
+    descriptor = _accepting(fleet_dir, "ours", _row('{deleted: true, reason: "not used here"}'))
+    (descriptor.path / "README.md").unlink()
+    report = compute_drift(descriptor)
+    assert (report.status, report.missing, report.accepted) == ("clean", (), ("README.md",))
+
+
+def test_a_deleted_row_does_not_excuse_a_folder_in_its_place(fleet_dir: Path) -> None:
+    descriptor = _accepting(fleet_dir, "ours", _row('{deleted: true, reason: "not used here"}'))
+    (descriptor.path / "README.md").unlink()
+    (descriptor.path / "README.md").mkdir()
+    report = compute_drift(descriptor)
+    assert (report.status, report.missing, report.accepted) == ("drift", ("README.md",), ())
+
+
+def test_a_text_file_with_windows_line_ends_matches_the_gate_s_hash(fleet_dir: Path) -> None:
+    digest = hashlib.sha256(b"a\nb\n").hexdigest()
+    descriptor = _accepting(fleet_dir, "", _row(f'{{sha256: {digest}, reason: "our own text"}}'))
+    (descriptor.path / "README.md").write_bytes(b"a\r\nb\r\n")
+    assert compute_drift(descriptor).accepted == ("README.md",)
+
+
+def test_a_deleted_row_does_not_excuse_an_edit(fleet_dir: Path) -> None:
+    block = _row('{deleted: true, reason: "not used here"}')
+    report = compute_drift(_accepting(fleet_dir, "ours", block))
+    assert (report.status, report.modified, report.accepted) == ("drift", ("README.md",), ())
+
+
+def test_a_content_row_does_not_excuse_a_deleted_file(fleet_dir: Path) -> None:
+    block = _row(f'{{sha256: {_OURS}, reason: "our own text"}}')
+    descriptor = _accepting(fleet_dir, "ours", block)
+    (descriptor.path / "README.md").unlink()
+    report = compute_drift(descriptor)
+    assert (report.status, report.missing, report.accepted) == ("drift", ("README.md",), ())
+
+
+@pytest.mark.parametrize(
+    "row",
+    ["{deleted: false}", '{deleted: "true"}', "{deleted: 1}", "{reason: only words}", "null", "[]"],
+)
+def test_a_deletion_is_accepted_only_by_a_plain_true(fleet_dir: Path, row: str) -> None:
+    descriptor = _accepting(fleet_dir, "ours", _row(row))
+    (descriptor.path / "README.md").unlink()
+    report = compute_drift(descriptor)
+    assert (report.status, report.missing, report.accepted) == ("drift", ("README.md",), ())
+
+
 @pytest.mark.parametrize(
     "block",
-    ["\ndrift: true\n", "\ndrift:\n  accepted: [README.md]\n", "\ndrift:\n  accepted: {}\n"],
-    ids=["not-a-mapping", "paths-without-hashes", "empty"],
+    [
+        "\ndrift: true\n",
+        "\ndrift:\n  accepted: [README.md]\n",
+        "\ndrift:\n  accepted: {}\n",
+        _row("{reason: only words}"),
+        _row("{sha256: null, reason: no hash}"),
+        _row(f"[{_OURS}]"),
+    ],
+    ids=["not-a-mapping", "paths-without-hashes", "empty", "no-hash", "null-hash", "a-list"],
 )
 def test_a_malformed_acceptance_accepts_nothing(fleet_dir: Path, block: str) -> None:
     report = compute_drift(_accepting(fleet_dir, "ours", block))

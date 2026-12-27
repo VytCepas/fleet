@@ -53,14 +53,20 @@ below it is lost.
 ```yaml
 drift:
   accepted:
-    .gitleaks.toml: "<sha256>"
+    .github/hooks/pre-commit: {sha256: <sha256>, reason: "also runs our own gate"}
+    .github/workflows/board-automation.yml: {deleted: true, reason: "no board"}
 ```
 
+Those are the rows a repo's own gate prints (`sh gates/drift-check.sh --rows`). That gate
+refuses a row with no reason, and a row for a file it does not judge. Where a repo has no
+such gate, a plain hash works too: `.gitleaks.toml: "<sha256>"`. This tool reads all three
+and does not look at the reason.
+
 Consumed by `drift.compute_drift`: a matching file is listed as `accepted` and
-is not drift. Until the next `upgrade`, any other content is drift again and an
-accepted file that is deleted is `missing`. An `upgrade` drops an edited file from
-the manifest, and from then on drift does not look at it. A block that is not a
-path → hash mapping accepts nothing.
+is not drift. Until the next `upgrade`, any other content is drift again, and a
+deleted file is `missing` unless its row says `deleted: true`. An `upgrade` drops an edited file from
+the manifest, and from then on drift does not look at it. A row in any
+other shape accepts nothing.
 
 `project-init upgrade --adopt-manifest` is the other route: it records the current
 content as the manifest's own, and the file is then `clean`, not `accepted`.
