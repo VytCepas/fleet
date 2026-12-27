@@ -82,15 +82,16 @@ def _load_manifest(config_path: Path) -> dict[str, str]:
 def _load_accepted(config_path: Path) -> tuple[dict[str, str], set[str]]:
     """Read ``drift.accepted`` as (path → accepted hash, paths accepted as deleted).
 
-    A row is a plain hash, ``{sha256: …, reason: …}`` or ``{deleted: true, reason: …}``
-    (#383). Anything else accepts nothing. The project's own drift gate judges the reason.
+    A row is a plain hash, ``{sha256: …}`` or ``{deleted: true}`` (#383); any other shape
+    accepts nothing. A ``reason`` is not read here: the project's own drift gate requires it.
     """
     hashes: dict[str, str] = {}
     deleted: set[str] = set()
     for path, row in _load_block(config_path, "drift", "accepted").items():
         digest = row.get("sha256") if isinstance(row, dict) else row
-        if isinstance(digest, str):
-            hashes[path] = digest.lower()
+        # an unquoted hash of digits only is a number to YAML
+        if isinstance(digest, (str, int)) and not isinstance(digest, bool):
+            hashes[path] = str(digest).lower()
         elif isinstance(row, dict) and row.get("deleted") is True:
             deleted.add(path)
     return hashes, deleted

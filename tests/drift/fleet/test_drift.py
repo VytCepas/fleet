@@ -12,7 +12,7 @@ from conftest import git_init, make_project, make_project_v2
 from projects_orchestrator.__main__ import main
 from projects_orchestrator.controller import ControllerContext, Intent, dispatch
 from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.drift import compute_drift, hook_health
+from projects_orchestrator.drift import _load_accepted, compute_drift, hook_health
 from projects_orchestrator.registry import FleetConfig
 
 CONFIG_WITH_MANIFEST = """\
@@ -246,6 +246,13 @@ def test_a_row_with_a_reason_is_drift_again_after_another_edit(fleet_dir: Path) 
     block = _row(f'{{sha256: {_OURS}, reason: "our own text"}}')
     report = compute_drift(_accepting(fleet_dir, "ours, edited", block))
     assert (report.status, report.modified, report.accepted) == ("drift", ("README.md",), ())
+
+
+def test_an_unquoted_hash_of_digits_is_still_a_hash(tmp_path: Path) -> None:
+    digits = "1234567890" * 6 + "1234"
+    config = tmp_path / "config.yaml"
+    config.write_text(f"drift:\n  accepted:\n    a: {digits}\n    b: {{sha256: {digits}}}\n")
+    assert _load_accepted(config) == ({"a": digits, "b": digits}, set())
 
 
 def test_a_deleted_row_accepts_a_file_that_is_gone(fleet_dir: Path) -> None:

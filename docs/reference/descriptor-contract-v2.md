@@ -53,13 +53,14 @@ below it is lost.
 ```yaml
 drift:
   accepted:
-    .gitleaks.toml: {sha256: <sha256>, reason: "one more exemption"}
+    .github/hooks/pre-commit: {sha256: <sha256>, reason: "also runs our own gate"}
     .github/workflows/board-automation.yml: {deleted: true, reason: "no board"}
-    AGENTS.md: "<sha256>"
 ```
 
-The first two forms are the ones Yard's own gate writes (`sh gates/drift-check.sh --rows`)
-and requires a reason for; the plain hash is the older form and still read here.
+Those are the rows a repo's own gate prints (`sh gates/drift-check.sh --rows`). That gate
+refuses a row with no reason, and a row for a file it does not judge. Where a repo has no
+such gate, a plain hash works too: `.gitleaks.toml: "<sha256>"`. This tool reads all three
+and does not look at the reason. It hashes the bytes as they are on disk.
 
 Consumed by `drift.compute_drift`: a matching file is listed as `accepted` and
 is not drift. Until the next `upgrade`, any other content is drift again, and a
