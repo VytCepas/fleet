@@ -12,6 +12,8 @@ version's only source. `tests/test_version.py` fails when they disagree.
 
 ### Changed
 
+- `drift` reads an accepted row that carries a reason, and one that accepts a
+  deleted file (#383).
 - `memory` prints one row per note (path, title, best line), ten by default
   (`--limit N`, 0 for all); `--json` still gives every hit, or one per note with
   `--limit`, and adds `total_notes`.
