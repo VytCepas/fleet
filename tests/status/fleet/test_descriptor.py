@@ -16,7 +16,6 @@ from fleet.descriptor import (
     parse_scaffold_version,
     resolve_config,
 )
-from fleet.observability import observability_dir
 
 
 def test_parse_scaffold_version_reads_dotted_integers() -> None:
@@ -116,8 +115,8 @@ def test_parse_config_tolerates_non_string_tooling_key(tmp_path: Path) -> None:
 
 
 def test_v2_config_parses_deploy_block(fleet_dir: Path) -> None:
-    descriptor = load_descriptor(make_project_v2(fleet_dir, "alpha", deploy_target="fly"))
-    assert descriptor.deploy.target == "fly"
+    descriptor = load_descriptor(make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run"))
+    assert descriptor.deploy.target == "cloud-run"
 
 
 def test_v2_config_parses_health_url(fleet_dir: Path) -> None:
@@ -128,19 +127,14 @@ def test_v2_config_parses_health_url(fleet_dir: Path) -> None:
 def test_v2_config_parses_deploy_workflow(tmp_path: Path) -> None:
     text = (
         "project:\n  project_init_contract_version: 2\n"
-        "deploy:\n  target: fly\n  workflow: ship.yml\n"
+        "deploy:\n  target: cloud-run\n  workflow: ship.yml\n"
     )
     assert parse_config(text, tmp_path).deploy.workflow == "ship.yml"
 
 
 def test_v2_deploy_workflow_defaults_empty(tmp_path: Path) -> None:
-    text = "project:\n  project_init_contract_version: 2\ndeploy:\n  target: fly\n"
+    text = "project:\n  project_init_contract_version: 2\ndeploy:\n  target: cloud-run\n"
     assert parse_config(text, tmp_path).deploy.workflow == ""
-
-
-def test_v2_config_resolves_observability_path(fleet_dir: Path) -> None:
-    project = make_project_v2(fleet_dir, "alpha", observability_path="logs/agent")
-    assert load_descriptor(project).observability_path == project.resolve() / "logs/agent"
 
 
 def test_v2_config_parses_hooks_expected(fleet_dir: Path) -> None:
@@ -159,18 +153,8 @@ def test_memory_path_escaping_project_root_warns(tmp_path: Path) -> None:
     assert any("escapes the project root" in w for w in parse_config(text, tmp_path).warnings)
 
 
-def test_observability_path_escaping_project_root_is_ignored(tmp_path: Path) -> None:
-    text = (
-        "project:\n  name: alpha\n  project_init_contract_version: 2\n"
-        "observability:\n  path: ../../var/log\n"
-    )
-    descriptor = parse_config(text, tmp_path)
-    assert descriptor.observability_path is None
-    assert any("escapes the project root" in w for w in descriptor.warnings)
-
-
 def test_v1_config_ignores_v2_fields(tmp_path: Path) -> None:
-    text = "project:\n  name: alpha\n  project_init_contract_version: 1\ndeploy:\n  target: fly\n"
+    text = "project:\n  name: alpha\n  project_init_contract_version: 1\ndeploy:\n  target: cloud-run\n"
     assert parse_config(text, tmp_path).deploy is None
 
 
@@ -213,111 +197,29 @@ def test_memory_stack_defaults_unknown(tmp_path: Path) -> None:
     assert parse_config("project:\n  name: alpha\n", tmp_path).memory_stack == "unknown"
 
 
-def test_tier1_config_exposes_vault_path(tmp_path: Path) -> None:
-    descriptor = parse_config(_memory_config(1, "  vault_path: .claude/vault\n"), tmp_path)
-    assert descriptor.vault_path == tmp_path.resolve() / ".claude/vault"
+# --- A path the reader cannot use warns and falls back, and never raises ------
 
 
-def test_tier0_config_ignores_vault_path(tmp_path: Path) -> None:
-    # Below tier 1 the vault surface does not exist — a stray value is ignored.
-    descriptor = parse_config(_memory_config(0, "  vault_path: .claude/vault\n"), tmp_path)
-    assert descriptor.vault_path is None
+def _memory_path_config(value: str) -> str:
+    return f"project:\n  name: alpha\nmemory:\n  tier: 0\n  stack: auto\n  memory_path: {value}\n"
 
 
-def test_tier2_config_exposes_graph_path(tmp_path: Path) -> None:
-    descriptor = parse_config(
-        _memory_config(2, "  graph_path: graphify-out/graph.json\n"), tmp_path
-    )
-    assert descriptor.graph_path == tmp_path.resolve() / "graphify-out/graph.json"
-
-
-def test_tier1_config_ignores_graph_path(tmp_path: Path) -> None:
-    descriptor = parse_config(
-        _memory_config(1, "  graph_path: graphify-out/graph.json\n"), tmp_path
-    )
-    assert descriptor.graph_path is None
-
-
-def test_tier3_config_exposes_rag_endpoint(tmp_path: Path) -> None:
-    descriptor = parse_config(
-        _memory_config(3, "  rag_endpoint: http://127.0.0.1:8099\n"), tmp_path
-    )
-    assert descriptor.rag_endpoint == "http://127.0.0.1:8099"
-
-
-def test_tier2_config_ignores_rag_endpoint(tmp_path: Path) -> None:
-    descriptor = parse_config(
-        _memory_config(2, "  rag_endpoint: http://127.0.0.1:8099\n"), tmp_path
-    )
-    assert descriptor.rag_endpoint == ""
-
-
-def test_tier3_unset_rag_endpoint_is_empty(tmp_path: Path) -> None:
-    # A tier-3 child that has not run its RAG setup yet omits the endpoint.
-    assert parse_config(_memory_config(3), tmp_path).rag_endpoint == ""
-
-
-def test_vault_path_escaping_project_root_is_ignored(tmp_path: Path) -> None:
-    descriptor = parse_config(_memory_config(1, "  vault_path: ../../etc\n"), tmp_path)
-    assert descriptor.vault_path is None
-
-
-def test_vault_path_escaping_project_root_warns(tmp_path: Path) -> None:
-    descriptor = parse_config(_memory_config(1, "  vault_path: /etc\n"), tmp_path)
-    assert any("escapes the project root" in w for w in descriptor.warnings)
-
-
-# --- #236: a surface declared below its gate is dropped, and SAYS so ----------
-
-_GATED = (
-    ("vault_path", "  vault_path: .claude/vault\n", 1),
-    ("graph_path", "  graph_path: graphify-out/graph.json\n", 2),
-    ("rag_endpoint", "  rag_endpoint: http://127.0.0.1:8099\n", 3),
-)
-
-
-@pytest.mark.parametrize(("key", "line", "gate"), _GATED)
-def test_a_surface_declared_one_rung_below_its_gate_warns(
-    tmp_path: Path, key: str, line: str, gate: int
-) -> None:
-    descriptor = parse_config(_memory_config(gate - 1, line), tmp_path)
-    assert descriptor.warnings == (
-        f"memory.{key} is declared at memory tier {gate - 1} but needs tier {gate}+ — ignored",
-    )
-
-
-def test_an_escaping_path_below_its_gate_warns_as_an_escape(tmp_path: Path) -> None:
-    # Gating first let this through both checks without a word.
-    descriptor = parse_config(_memory_config(1, "  graph_path: ../../etc/graph.json\n"), tmp_path)
-    assert descriptor.graph_path is None
-    assert descriptor.warnings == (
-        "memory.graph_path '../../etc/graph.json' escapes the project root — ignored",
-    )
-
-
-def test_a_symlink_loop_below_the_gate_warns_instead_of_raising(tmp_path: Path) -> None:
-    # Containment now runs before the gate, so a below-gate path is resolved,
-    # and on Python 3.11/3.12 resolving a symlink loop raises RuntimeError. There
-    # it is rejected as uncontainable; 3.13+ resolves it and it is below the gate.
-    # Either way: one warning, no value, no exception.
+def test_a_symlink_loop_in_memory_path_does_not_raise(tmp_path: Path) -> None:
+    # Python 3.11/3.12 raise RuntimeError on resolving a loop (the default is
+    # used instead); 3.13+ resolves it and keeps the contained path.
     (tmp_path / "loop").symlink_to(tmp_path / "loop")
-    descriptor = parse_config(_memory_config(0, "  vault_path: loop/vault\n"), tmp_path)
-    assert descriptor.vault_path is None
-    assert len(descriptor.warnings) == 1
-    assert descriptor.warnings[0].startswith("memory.vault_path ")
+    descriptor = parse_config(_memory_path_config("loop/memory"), tmp_path)
+    root = tmp_path.resolve()
+    assert descriptor.memory_path in {root / "loop/memory", root / ".claude/memory"}
 
 
 @pytest.mark.parametrize("escape", ["\\0", "\\uD800"], ids=["nul", "lone-surrogate"])
-@pytest.mark.parametrize("line", ['  vault_path: "bad{}path"\n', '  memory_path: "bad{}path"\n'])
-def test_an_unresolvable_path_warns_instead_of_raising(
-    tmp_path: Path, escape: str, line: str
-) -> None:
+def test_an_unresolvable_path_warns_instead_of_raising(tmp_path: Path, escape: str) -> None:
     # Valid YAML escapes that decode to a NUL or a lone surrogate make
-    # Path.resolve() raise ValueError / UnicodeEncodeError. `memory_path` is
-    # resolved at every tier, so it could already take discovery down; the
-    # below-gate `vault_path` became reachable with this change.
-    descriptor = parse_config(_memory_config(0, line.format(escape)), tmp_path)
-    assert descriptor.vault_path is None
+    # Path.resolve() raise ValueError / UnicodeEncodeError, which would take the
+    # whole fleet's discovery down.
+    descriptor = parse_config(_memory_path_config(f'"bad{escape}path"'), tmp_path)
+    assert descriptor.memory_path == tmp_path.resolve() / ".claude/memory"
     assert len(descriptor.warnings) == 1
     assert "cannot be resolved" in descriptor.warnings[0]
     # The warning quotes the value, and doctor/audit print it: it must encode.
@@ -327,24 +229,24 @@ def test_an_unresolvable_path_warns_instead_of_raising(
 
 def test_a_warning_keeps_printable_non_ascii_as_written(tmp_path: Path) -> None:
     # The control: escaping must not mangle an ordinary non-ASCII path.
-    descriptor = parse_config(_memory_config(1, "  vault_path: ../užrašai\n"), tmp_path)
+    descriptor = parse_config(_memory_path_config("../užrašai"), tmp_path)
     assert descriptor.warnings == (
-        "memory.vault_path '../užrašai' escapes the project root — ignored",
+        "memory_path '../užrašai' escapes the project root — using .claude/memory",
     )
 
 
-def test_every_surface_at_its_own_tier_is_silent(tmp_path: Path) -> None:
-    # The control: a reader that warned on every declared surface would pass the
-    # two tests above. Each rung declares exactly what the template renders for
-    # it, including tier 3's empty `rag_endpoint:` before RAG setup has run.
-    rungs = {
-        0: "",
-        1: "  vault_path: .claude/vault\n",
-        2: "  vault_path: .claude/vault\n  graph_path: graphify-out/graph.json\n",
-        3: "  vault_path: .claude/vault\n  graph_path: graphify-out/graph.json\n  rag_endpoint:\n",
-    }
-    for tier, extra in rungs.items():
-        assert parse_config(_memory_config(tier, extra), tmp_path).warnings == (), tier
+@pytest.mark.parametrize("tier", range(4))
+def test_a_config_with_retired_fields_still_loads_cleanly(tmp_path: Path, tier: int) -> None:
+    # Projects scaffolded before the removal keep these lines. They are ignored
+    # whatever they hold, an escaping path included, and never reported as a fault.
+    retired = (
+        "  vault_path: ../../etc\n  graph_path: graphify-out/graph.json\n"
+        "  rag_endpoint: http://127.0.0.1:8099\n"
+        "observability:\n  path: ../../var/log\n"
+    )
+    descriptor = parse_config(_memory_config(tier, retired), tmp_path)
+    assert (descriptor.memory_tier, descriptor.memory_stack) == (tier, _LADDER[tier])
+    assert descriptor.warnings == ()
 
 
 class TestScaffoldLayout:
@@ -397,10 +299,6 @@ class TestScaffoldLayout:
         assert d is not None
         cap = load_capabilities(d)
         assert cap.present
-
-    def test_observability_dir_defaults_under_config_root(self, tmp_path: Path) -> None:
-        d = parse_config('project:\n  name: "o"\n', tmp_path, config_root=".agents")
-        assert observability_dir(d) == tmp_path / ".agents" / "observability"
 
 
 def test_declared_heal_mode_notify_is_parsed(tmp_path: Path) -> None:
@@ -613,9 +511,8 @@ class TestSymlinkedMarkerIsRefused:
     ``is_file()`` follows symlinks, so a planted ``.agents`` (or an
     ``.agents/config.yaml``) pointing outside the project handed the fleet a
     descriptor authored outside that project's review — and the fleet reads the
-    safety allowlist, the expected hooks, the observability path and the heal
-    mode from it. project-init closed the same hole in PI-903; this side stayed
-    open, measured 2026-08-02.
+    safety allowlist, the expected hooks and the heal mode from it.
+    project-init closed the same hole in PI-903; this side stayed open, measured 2026-08-02.
     """
 
     def test_a_symlinked_layout_dir_is_refused(self, tmp_path: Path) -> None:
@@ -873,18 +770,11 @@ def test_contract_label_renders_a_good_version(fleet_dir: Path) -> None:
 
 # --- #257 (project-init #960): the stack decides the tier -------------------
 
-_BOTH_SURFACES = "  vault_path: .claude/vault\n  graph_path: graphify-out/graph.json\n"
 
-
-def test_a_tier_that_contradicts_its_stack_reads_the_stacks_surfaces(tmp_path: Path) -> None:
+def test_a_tier_that_contradicts_its_stack_reads_the_stacks_tier(tmp_path: Path) -> None:
     # project-init #960's reproduction: a tier-2 child with `tier` edited to 0.
-    # Gating on the edited tier dropped the graph and the vault.
-    descriptor = parse_config(
-        _memory_config(0, _BOTH_SURFACES, stack="obsidian-graphify"), tmp_path
-    )
+    descriptor = parse_config(_memory_config(0, stack="obsidian-graphify"), tmp_path)
     assert descriptor.memory_tier == 2
-    assert descriptor.graph_path is not None
-    assert descriptor.vault_path is not None
 
 
 def test_a_tier_that_contradicts_its_stack_is_reported(tmp_path: Path) -> None:
@@ -903,11 +793,8 @@ def test_a_tier_that_agrees_with_its_stack_is_silent(tmp_path: Path) -> None:
 
 
 def test_the_legacy_obsidian_alias_is_tier_one(tmp_path: Path) -> None:
-    descriptor = parse_config(
-        _memory_config(1, "  vault_path: .claude/vault\n", stack="obsidian"), tmp_path
-    )
+    descriptor = parse_config(_memory_config(1, stack="obsidian"), tmp_path)
     assert (descriptor.memory_tier, descriptor.warnings) == (1, ())
-    assert descriptor.vault_path is not None
 
 
 def test_a_stack_off_the_ladder_keeps_the_declared_tier(tmp_path: Path) -> None:

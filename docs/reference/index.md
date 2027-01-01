@@ -23,6 +23,6 @@ For Python projects, render API docs from docstrings with a
   memory), pinned as a versioned boundary.
 - [Descriptor contract v2](descriptor-contract-v2.md) —
   the additive v2 fields project-init emits and the orchestrator parses
-  (deploy block, observability path, expected hooks).
+  (deploy block, expected hooks).
 
 *Add reference pages as `docs/reference/<area>.md` and link them here.*

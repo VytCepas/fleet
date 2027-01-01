@@ -33,7 +33,6 @@ projects-orchestrator audit [project]     # one governance report (--markdown; -
 projects-orchestrator hardening [project] # setup-readiness checklist with next actions
 projects-orchestrator ci [project]        # latest CI conclusion + open PR/MR count (gh, or glab for gitlab.com hosts)
 projects-orchestrator cloud-status [project]  # deploy/runtime status (contract-v2 deploy block)
-projects-orchestrator events [project]    # guard/usage events from observability logs (--since ISO)
 projects-orchestrator history <project>   # per-task check-history trend (sparkline) + pass/fail transitions
 projects-orchestrator notify [project]    # threshold alerts (CI red/drift/hooks/cloud) — --webhook to push
 projects-orchestrator orphans --scope projects/<id>  # live GCP resources no repo accounts for (read-only)
@@ -126,7 +125,7 @@ preset — spawn a scoped agent to fix a cached lint/test failure and open a PR.
 
 The contract surfaces the orchestrator reads from each project-init child are
 pinned in [`docs/reference/descriptor-contract-v1.md`](docs/reference/descriptor-contract-v1.md);
-the additive v2 surfaces (deploy block, observability path, expected hooks) are
+the additive v2 surfaces (deploy block, expected hooks) are
 specified in [`docs/reference/descriptor-contract-v2.md`](docs/reference/descriptor-contract-v2.md).
 
 `checks --changed-only` trusts a cached pass only for a project whose clean
@@ -184,7 +183,6 @@ without a row here fails CI.
 | `capabilities` | Which skills, hooks and MCP servers each project declares |
 | `memory` | Search every project's memory at once, plus any `memory_sources` the fleet file lists |
 | `history` | The recorded trend behind the status table |
-| `events` | The machine-readable event stream |
 | `snapshot` | The whole fleet as one JSON document |
 | `upgrade-plan` | Who is behind upstream project-init |
 | `orphans` | Cloud resources with no project claiming them |

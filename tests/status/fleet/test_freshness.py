@@ -220,8 +220,8 @@ def test_a_retyped_field_is_drift() -> None:
 
 
 def test_an_enum_change_is_drift() -> None:
-    ours = _typed(target={"type": "string", "enum": ["fly", "cloud-run"]})
-    theirs = _typed(target={"type": "string", "enum": ["fly", "cloud-run", "k8s"]})
+    ours = _typed(target={"type": "string", "enum": ["none", "cloud-run"]})
+    theirs = _typed(target={"type": "string", "enum": ["none", "cloud-run", "mainframe"]})
     assert compare_schema(ours, theirs) != []
 
 

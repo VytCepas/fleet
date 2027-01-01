@@ -11,8 +11,7 @@ It fails when project-init drops, renames, or retypes a contract field the
 orchestrator depends on — turning "sync" into a CI failure, not a fleet
 surprise. Two fixtures are pinned: a legacy `.claude/`-layout v1 scaffold and a
 current `.agents/`-layout v2 scaffold (PI-627), so both the relocation and the
-real contract-v2 shape (deploy / hooks.expected / observability.path) are
-guarded against silent drift.
+real contract-v2 shape (deploy / hooks.expected) are guarded against silent drift.
 """
 
 from __future__ import annotations
@@ -127,8 +126,7 @@ def test_scaffold_result_parses_through_the_consumer() -> None:
 
 # --- Contract v2: the real current-project-init shape (PI-627 + #603/#604) ---
 # project-init now emits contract v2 at .agents/config.yaml with a structured
-# deploy block, hooks.expected, observability.path, and run_command. These
-# parse the *real* generated v2 fixture through the discovery + reader chain, so
+# deploy block, hooks.expected, and run_command. These parse the *real* generated v2 fixture through the discovery + reader chain, so
 # a producer that drops/renames/relocates any of them fails here, not on a fleet.
 
 
@@ -149,11 +147,10 @@ def test_v2_fixture_carries_a_structured_deploy_block(tmp_path: Path) -> None:
     assert deploy.app == "demo-service"
 
 
-def test_v2_fixture_emits_run_command_and_hooks_and_observability(tmp_path: Path) -> None:
+def test_v2_fixture_emits_run_command_and_hooks(tmp_path: Path) -> None:
     d = _descriptor_v2(tmp_path)
     assert "run" in d.tooling  # the Runnable column / controller `run` verb
     assert tuple(d.hooks_expected) == ("pre-commit", "commit-msg", "pre-push")
-    assert d.observability_path == tmp_path / ".agents" / "observability"
 
 
 def test_v2_fixture_manifest_covers_the_descriptor(tmp_path: Path) -> None:
@@ -187,16 +184,12 @@ def test_v2_scaffold_result_seam_targets_agents_config() -> None:
 
 
 # --- Schema validation: the golden fixtures conform to the shipped JSON Schema ---
-# project-init ships descriptor.schema.json + usage-event.schema.json as the
-# machine source of truth (VytCepas/project-init#603, packaged via #786). The
-# schemas are vendored under fixtures/deploy/scaffolder/schemas/ (regenerate on
-# a contract bump — see the fixtures README); validating the golden fixtures
-# against them catches a schema-level drift the reader-based tripwire can miss.
+# project-init's descriptor.schema.json is vendored under fixtures/deploy/scaffolder/schemas/
+# (see the fixtures README); this catches a drift the reader-based tripwire can miss.
 
 
 _SCHEMAS = _FIXTURES / "schemas"
 _DESCRIPTOR_SCHEMA = _SCHEMAS / "descriptor.schema.json"
-_USAGE_EVENT_SCHEMA = _SCHEMAS / "usage-event.schema.json"
 
 
 def _validate(instance, schema_path: Path) -> None:
@@ -214,25 +207,12 @@ def test_v2_fixture_validates_against_descriptor_schema() -> None:
     _validate(yaml.safe_load(_CONFIG_V2.read_text(encoding="utf-8")), _DESCRIPTOR_SCHEMA)
 
 
-def test_a_usage_event_validates_against_usage_event_schema() -> None:
-    # The shape project-init's guards log (ts/hook/event/project required).
-    event = {
-        "ts": "2026-07-04T10:00:00Z",
-        "hook": "github_command_guard",
-        "event": "deny",
-        "project": "demo-service",
-        "command": "git push origin main",
-        "session": "abc123",
-    }
-    _validate(event, _USAGE_EVENT_SCHEMA)
-
-
 def test_vendored_descriptor_schema_is_the_v2_shape() -> None:
     # A stale vendored copy (e.g. a v1 schema) would silently weaken validation;
     # pin that the vendored schema still defines the v2 surfaces.
     schema = json.loads(_DESCRIPTOR_SCHEMA.read_text(encoding="utf-8"))
     assert "v2" in schema["title"]
-    assert {"deploy", "observability", "hooks"} <= set(schema["properties"])
+    assert {"deploy", "hooks"} <= set(schema["properties"])
 
 
 # --- The optional `ci:` block (project-init #828, released in 1.1.7) ---

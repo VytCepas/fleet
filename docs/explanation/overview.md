@@ -78,9 +78,8 @@ meaningful (`checks` exits non-zero on a failed gate, `drift` on divergence,
 | Command | Does | Module |
 |---|---|---|
 | `ci [project]` | Latest CI conclusion + open PR/MR count via `gh` (or `glab` for GitLab hosts). Cached so the status table reads it offline. | `adapters/github.py`, `adapters/gitlab.py` |
-| `cloud-status [project]` | Deploy/runtime state for `delivery: service` projects — Fly / Cloud Run / k8s revision + a bounded health-URL probe, all read-only (contract-v2 deploy block). | `adapters/cloud.py` |
-| `events [project] --since` | Guard/usage events from each project's observability log (`usage.jsonl`), tolerant of field/timestamp aliases. | `observability.py` |
-| `memory <query>` | Search every project's memory fact files at once (`.agents/memory/*.md`, or `.claude/memory/*.md` on a legacy scaffold) — the "all-knowing" layer that makes the fleet's remembered context queryable from one prompt. One row per matching note, best first; `--limit N` (default 10, 0 = all). A tier-3 project's declared `rag_endpoint` is reported but **not yet queried** — the endpoint contract is not frozen upstream (project-init#605/#606). | `memory.py` |
+| `cloud-status [project]` | Deploy/runtime state for `delivery: service` projects — Cloud Run revision + a bounded health-URL probe, all read-only (contract-v2 deploy block). | `adapters/cloud.py` |
+| `memory <query>` | Search every project's memory fact files at once (`.agents/memory/*.md`, or `.claude/memory/*.md` on a legacy scaffold) — the "all-knowing" layer that makes the fleet's remembered context queryable from one prompt. One row per matching note, best first; `--limit N` (default 10, 0 = all). | `memory.py` |
 | `controller` / `/ask` | A deterministic command REPL — one control point, no LLM. `/ask` is an opt-in seam (set `FLEET_AGENT_ASK_MODEL` + `ANTHROPIC_API_KEY`): a model may only *select among existing intents*, and it may **propose** a `work` run but never launch one; the dispatcher still executes them. | `controller.py`, `ask.py` |
 | `capabilities [project] --kind` | Aggregate every child's `CAPABILITIES.md` — who exposes which skill / MCP server / hook. `--kind` inverts the fleet: list each capability and who has it. | `capabilities.py` |
 
@@ -134,7 +133,7 @@ implicit knowledge spread through the code:
 - **[Descriptor contract v2 (proposal)](../reference/descriptor-contract-v2-proposal.md)**
   — additive, opt-in blocks a child unlocks with
   `project_init_contract_version: 2`: `tooling.run_command`, a `deploy:` block,
-  `observability.path`, and `hooks.expected`.
+  and `hooks.expected`.
 
 The compatibility policy is strict: project-init may **add** fields freely (the
 orchestrator ignores unknown keys), but **removing or repurposing** any pinned

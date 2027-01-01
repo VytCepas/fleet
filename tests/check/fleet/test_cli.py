@@ -8,10 +8,8 @@ from pathlib import Path
 import pytest
 from conftest import (
     add_capabilities,
-    add_graph,
     add_memory,
     git_init,
-    make_memory_project,
     make_project,
     make_project_v2,
 )
@@ -120,7 +118,7 @@ def test_status_single_project(fleet_dir: Path, capsys) -> None:
 
 def _deployable(fleet_dir: Path, name: str = "alpha") -> Path:
     """A service project that actually ships the workflow a dispatch targets."""
-    project = make_project_v2(fleet_dir, name, deploy_target="fly")
+    project = make_project_v2(fleet_dir, name, deploy_target="cloud-run")
     workflow = project / ".github/workflows/deploy.yml"
     workflow.parent.mkdir(parents=True, exist_ok=True)
     workflow.write_text("on: workflow_dispatch\n", encoding="utf-8")
@@ -164,7 +162,7 @@ def test_deploy_apply_that_skips_exits_nonzero(fleet_dir: Path) -> None:
 
 
 def test_deploy_apply_without_a_workflow_exits_nonzero(fleet_dir: Path) -> None:
-    make_project_v2(fleet_dir, "alpha", deploy_target="fly")  # no deploy.yml
+    make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run")  # no deploy.yml
     assert main(["deploy", "alpha", "--apply", "--root", str(fleet_dir)]) == 1
 
 
@@ -240,25 +238,6 @@ def test_capabilities_json_is_parseable(fleet_dir: Path, capsys) -> None:
     add_capabilities(make_project(fleet_dir, "alpha"), skills=["plan"])
     main(["capabilities", "--root", str(fleet_dir), "--json"])
     assert json.loads(capsys.readouterr().out)[0]["skills"][0]["name"] == "plan"
-
-
-def test_memory_search_reads_graph_surface(fleet_dir: Path, capsys) -> None:
-    project = make_memory_project(fleet_dir, "alpha", tier=2, graph_path="graphify-out/graph.json")
-    add_graph(project, [{"name": "AuthService", "description": "handles oauth login"}])
-    main(["memory", "oauth", "--root", str(fleet_dir)])
-    assert "oauth" in capsys.readouterr().out
-
-
-def test_memory_notes_unqueried_rag_endpoint(fleet_dir: Path, capsys) -> None:
-    make_memory_project(
-        fleet_dir,
-        "alpha",
-        tier=3,
-        graph_path="graphify-out/graph.json",
-        rag_endpoint="http://127.0.0.1:8099",
-    )
-    main(["memory", "anything", "--root", str(fleet_dir)])
-    assert "RAG endpoint" in capsys.readouterr().err
 
 
 def test_register_adds_scaffolded_project(tmp_path: Path, capsys) -> None:
@@ -773,42 +752,6 @@ def test_fleet_file_drives_discovery(fleet_dir: Path, tmp_path: Path, capsys) ->
     assert "alpha" in capsys.readouterr().out
 
 
-def test_events_no_logs_reports_none(fleet_dir: Path, capsys) -> None:
-    make_project(fleet_dir, "alpha")
-    assert main(["events", "--root", str(fleet_dir)]) == 0
-    assert "no events recorded" in capsys.readouterr().out
-
-
-def test_events_reads_usage_log(fleet_dir: Path, capsys) -> None:
-    project = make_project(fleet_dir, "alpha")
-    log_dir = project / ".claude" / "observability"
-    log_dir.mkdir(parents=True)
-    (log_dir / "usage.jsonl").write_text(
-        '{"ts": "2026-07-01T10:00:00+00:00", "hook": "prod_guard", "action": "block"}\n',
-        encoding="utf-8",
-    )
-    main(["events", "--root", str(fleet_dir)])
-    assert "[prod_guard] block" in capsys.readouterr().out
-
-
-def test_events_since_filters(fleet_dir: Path, capsys) -> None:
-    project = make_project(fleet_dir, "alpha")
-    log_dir = project / ".claude" / "observability"
-    log_dir.mkdir(parents=True)
-    (log_dir / "usage.jsonl").write_text(
-        '{"ts": "2026-07-01T10:00:00+00:00", "hook": "prod_guard", "action": "block"}\n',
-        encoding="utf-8",
-    )
-    main(["events", "--root", str(fleet_dir), "--since", "2026-07-02T00:00:00+00:00"])
-    assert "no events recorded" in capsys.readouterr().out
-
-
-def test_events_json_is_parseable(fleet_dir: Path, capsys) -> None:
-    make_project(fleet_dir, "alpha")
-    main(["events", "--root", str(fleet_dir), "--json"])
-    assert json.loads(capsys.readouterr().out)[0]["project"] == "alpha"
-
-
 def test_cloud_status_no_deploy_exits_zero(fleet_dir: Path, capsys) -> None:
     make_project(fleet_dir, "alpha")
     assert main(["cloud-status", "--root", str(fleet_dir)]) == 0
@@ -958,7 +901,7 @@ def test_deploy_wait_on_gitlab_rejects_before_dispatching(
         "project:\n  name: alpha\n  project_init_contract_version: 2\n"
         "  project_init_host: gitlab.com\n"
         "language: python\ndelivery: service\n"
-        "deploy:\n  target: fly\n  app: alpha-svc\n"
+        "deploy:\n  target: cloud-run\n  app: alpha-svc\n"
     )
     project = make_project(fleet_dir, "alpha", config_text=config)
     (project / ".gitlab").mkdir(parents=True, exist_ok=True)

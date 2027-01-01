@@ -41,10 +41,9 @@ def resolve_config(project_dir: Path) -> tuple[Path, str] | None:
     symlinks, so a planted ``.agents`` — or an ``.agents/config.yaml`` — pointing
     anywhere on disk used to hand the fleet a descriptor authored outside the
     project's own review, and everything downstream is read from it: the safety
-    allowlist, the hooks the scaffold is expected to carry, the observability
-    path, the heal mode. A symlink is writable from outside the repo, which is
-    exactly what makes it a forgery rather than a declaration. Refusing is the
-    safe direction — an undiscovered project is visibly absent from the fleet,
+    allowlist, the hooks the scaffold is expected to carry, the heal mode. A
+    symlink is writable from outside the repo, which is exactly what makes it a
+    forgery rather than a declaration. Refusing is the safe direction — an undiscovered project is visibly absent from the fleet,
     while a forged one is silently obeyed. project-init closed the same hole in
     its own walker in PI-903.
 
@@ -175,22 +174,8 @@ DEPLOY_NONE = "none"
 #: :func:`_memory_stack` reads that absence as ``none`` at contract v1+ (#257).
 MEMORY_STACK_NONE = "none"
 
-# Memory tier at which each higher-tier retrieval surface first appears
-# (project-init ADR-024 tier model, project-init ADR-025 §4). A child only
-# *emits* the field at/above its tier, so the orchestrator reads it tier-gated:
-# anchors never move, higher tiers only add surfaces, and a tier-0 read stays
-# correct against a tier-3 child.
-TIER_VAULT = 1
-TIER_GRAPH = 2
-TIER_RAG = 3
-
-#: The recall ladder keyed by ``memory.stack``: project-init's ``_MEMORY_TIERS``
-#: plus the permanent ``obsidian`` alias. The stack is the source of truth and
-#: the tier is derived from it (project-init #960, #257 here). Gating on a
-#: declared tier that contradicts its stack stripped surfaces with no signal: a
-#: tier-2 child edited to ``tier: 0`` lost its graph and vault while ``doctor``
-#: said ``[ok]``. Pinned to the vendored descriptor schema by
-#: ``tests/check/fleet/test_contract.py``, so a producer change to the ladder fails here.
+#: The tier each ``memory.stack`` name carries (#257). Only ``auto`` still ships; retired names
+#: stay readable. ``test_contract.py`` pins the names to the vendored descriptor schema.
 STACK_TIERS: dict[str, int] = {
     "auto": 0,
     "obsidian-only": 1,
@@ -205,7 +190,7 @@ class DeployConfig:
     """Contract-v2 ``deploy:`` block for ``delivery: service`` projects.
 
     Attributes:
-        target: Deploy target (``none`` | ``cloud-run`` | ``fly`` | ``k8s`` | …).
+        target: Deploy target (``none`` | ``cloud-run``).
         app: App/service name at the target.
         region: Target region, when the platform needs one.
         health_url: HTTP health-check URL, empty when undeclared.
@@ -258,28 +243,19 @@ class ProjectDescriptor:
         project_init_digest: Content digest of the templates the scaffold was
             delivered from (yard#995): it moves when they do, released or not.
             Empty when the project records none.
-        memory_tier: Memory tier (0 auto … 3 obsidian-graphify-rag), derived
-            from ``memory_stack`` when the stack is on the ladder — a declared
+        memory_tier: Memory tier (0 for ``auto``, higher for a retired stack),
+            derived from ``memory_stack`` when its name is known — a declared
             tier that disagrees is reported in ``warnings``, never obeyed (#257).
-        memory_stack: Declared memory backend (``none`` | ``auto`` |
-            ``obsidian-only`` | ``obsidian-graphify`` | ``obsidian-graphify-rag``);
-            ``unknown`` when the config omits it. ``none`` is a real declaration
-            and not an absence — the shipped ``core`` preset makes it by
+        memory_stack: Declared memory backend (``none`` | ``auto`` | a retired
+            name in :data:`STACK_TIERS`); ``unknown`` when the config omits it.
+            ``none`` is a real declaration and not an absence — the shipped ``core`` preset makes it by
             rendering no ``memory:`` block, read as ``none`` at contract v1+ —
             and the two must stay distinguishable, because a consumer that
             conflates them asks the operator to build what the project declined
             (#208, #257).
         memory_path: Absolute path to the project's memory directory.
-        vault_path: Obsidian vault directory; ``None`` below tier 1 or when
-            undeclared (higher-tier retrieval surface, project-init ADR-025 §4).
-        graph_path: Graphify graph file; ``None`` below tier 2 or when
-            undeclared.
-        rag_endpoint: Tier-3 RAG query endpoint (URL or local address); empty
-            below tier 3 or when the child has not run its RAG setup yet.
         tooling: Task name → shell command (lint, format, test, run, …).
         deploy: Contract-v2 deploy block; ``None`` below v2 or when absent.
-        observability_path: Contract-v2 usage/guard-log directory; ``None``
-            below v2 or when undeclared (callers fall back to convention).
         hooks_expected: Contract-v2 list of git hooks the scaffold ships;
             empty below v2 or when undeclared (callers fall back to globbing).
         host: Upstream forge host (``project.project_init_host``), e.g.
@@ -316,12 +292,8 @@ class ProjectDescriptor:
     memory_tier: int = 0
     memory_stack: str = "unknown"
     memory_path: Path | None = None
-    vault_path: Path | None = None
-    graph_path: Path | None = None
-    rag_endpoint: str = ""
     tooling: dict[str, str] = field(default_factory=dict)
     deploy: DeployConfig | None = None
-    observability_path: Path | None = None
     hooks_expected: tuple[str, ...] = ()
     host: str = ""
     ci: CiConfig | None = None
@@ -616,10 +588,9 @@ UNRESOLVABLE = "cannot be resolved"
 def _contain(project_dir: Path, relative: str) -> Path | str:
     """Join ``relative`` under ``project_dir``, or say why it cannot be used.
 
-    A descriptor is data the orchestrator only reads, but a ``memory_path`` or
-    ``observability.path`` of ``../../etc`` or ``/etc`` would resolve outside
-    the project root (``Path('/proj') / '/etc'`` is ``/etc``). Reject any value
-    whose resolved location is not the project dir or beneath it; contained
+    A descriptor is data the orchestrator only reads, but a ``memory_path`` of
+    ``../../etc`` or ``/etc`` would resolve outside the project root
+    (``Path('/proj') / '/etc'`` is ``/etc``). Reject any value whose resolved location is not the project dir or beneath it; contained
     values keep their plain (unresolved) join so callers compare cleanly.
 
     A path that cannot be resolved at all cannot be shown to be contained, so it
@@ -643,80 +614,6 @@ def _contain(project_dir: Path, relative: str) -> Path | str:
     return ESCAPES
 
 
-def _extract_observability_path(
-    raw: dict[str, Any], project_dir: Path, warnings: list[str]
-) -> Path | None:
-    """Resolve the v2 ``observability.path``; ``None`` when undeclared/escaping."""
-    declared = _as_mapping(raw.get("observability")).get("path")
-    if not isinstance(declared, str) or not declared.strip():
-        return None
-    contained = _contain(project_dir, declared.strip())
-    if isinstance(contained, str):
-        warnings.append(f"observability.path '{declared.strip()}' {contained} — ignored")
-        return None
-    return contained
-
-
-@dataclass(frozen=True)
-class _MemorySurface:
-    """The parsed ``memory:`` block plus the context tier-gating needs."""
-
-    block: dict[str, Any]
-    tier: int
-    project_dir: Path
-
-
-def _tier_gated_path(
-    memory: _MemorySurface, key: str, min_tier: int, warnings: list[str]
-) -> Path | None:
-    """Resolve a tier-gated memory path (``vault_path``/``graph_path``).
-
-    Read only at/above ``min_tier`` — a lower-tier child never emits it, and
-    ignoring a stray value keeps the anchors-never-move invariant (a value that
-    only appears with its tier can never shift a lower-tier reader's behaviour).
-    Ignored is not the same as unreported, though (#236): a value declared below
-    its gate is dropped WITH a warning, the same channel an escaping path uses.
-    Dropping it silently made the one descriptor fault this reader said nothing
-    about look like a project that never declared the surface.
-
-    Containment is checked BEFORE the gate, so an escaping or unresolvable
-    path warns as such at any tier. Gating first let a below-gate escape through both
-    checks without a word.
-    """
-    declared = memory.block.get(key)
-    if not isinstance(declared, str) or not declared.strip():
-        return None
-    contained = _contain(memory.project_dir, declared.strip())
-    if isinstance(contained, str):
-        warnings.append(f"memory.{key} '{declared.strip()}' {contained} — ignored")
-        return None
-    if memory.tier < min_tier:
-        warnings.append(_below_gate(key, memory.tier, min_tier))
-        return None
-    return contained
-
-
-def _below_gate(key: str, tier: int, min_tier: int) -> str:
-    """The warning for a retrieval surface declared below its memory-tier gate."""
-    return f"memory.{key} is declared at memory tier {tier} but needs tier {min_tier}+ — ignored"
-
-
-def _tier_gated_endpoint(memory: _MemorySurface, warnings: list[str]) -> str:
-    """Resolve the tier-3 ``rag_endpoint`` string; empty below tier 3/undeclared.
-
-    Unlike the vault/graph *paths*, the endpoint is an opaque address (a URL or
-    ``host:port``), so it is kept as a plain string rather than a contained path.
-    A non-empty endpoint below tier 3 is dropped with a warning, as the paths
-    are (#236).
-    """
-    endpoint = memory.block.get("rag_endpoint")
-    value = endpoint.strip() if isinstance(endpoint, str) else ""
-    if value and memory.tier < TIER_RAG:
-        warnings.append(_below_gate("rag_endpoint", memory.tier, TIER_RAG))
-        return ""
-    return value
-
-
 def _memory_stack(raw: dict[str, Any], memory: dict[str, Any], contract_version: int) -> str:
     """The declared memory backend, reading an absent block under the contract.
 
@@ -737,15 +634,14 @@ def _memory_stack(raw: dict[str, Any], memory: dict[str, Any], contract_version:
 def _memory_tier(
     memory: dict[str, Any], stack: str, warnings: list[str], malformed: list[str]
 ) -> int:
-    """The tier to gate retrieval surfaces on: the stack's, never a contradiction.
+    """The tier to report: the stack's, never a contradiction.
 
-    ``memory.tier`` gates which surfaces are read at all, so a silent coercion
-    to 0 downgrades a tier-3 project to flat files with no signal (#216); a
-    malformed value is recorded exactly as before. What changed (#257): for a
-    stack on the ladder the tier is DERIVED, and a declared tier that disagrees
-    is reported rather than obeyed. An absent or unrecognised stack leaves the
-    declared tier as the only evidence, which is how every legacy config read.
-    ``none`` declares memory declined: no rung, so no surface is read.
+    A malformed ``memory.tier`` is recorded, never silently coerced (#216). For a
+    stack in :data:`STACK_TIERS` the tier is DERIVED, and a declared tier that
+    disagrees is reported rather than obeyed (#257). An absent or unrecognised
+    stack leaves the declared tier as the only evidence, which is how every
+    legacy config read.
+    ``none`` declares memory declined, so its tier is 0.
     """
     declared_raw = memory.get("tier")
     declared = _as_int(declared_raw, field="memory.tier", warnings=warnings, malformed=malformed)
@@ -792,12 +688,12 @@ def parse_config(text: str, project_dir: Path, config_root: str = ".claude") -> 
         project_dir: Project root the config belongs to.
         config_root: Layout dir the config was found in (``.agents`` for a
             PI-627 scaffold, ``.claude`` legacy). Read surfaces without an
-            explicit path in the config (memory, capabilities, observability)
-            default under this dir. Defaults to ``.claude`` for direct callers.
+            explicit path in the config (memory, capabilities) default under
+            this dir. Defaults to ``.claude`` for direct callers.
 
     Returns:
         A descriptor; parse failures degrade to defaults with a warning.
-        Contract-v2 surfaces (deploy, observability, hooks) are parsed only
+        Contract-v2 surfaces (deploy, hooks) are parsed only
         when the config declares ``project_init_contract_version >= 2`` —
         additive fields on a v1 config are ignored, exactly as a v1 reader
         would ignore them.
@@ -832,7 +728,6 @@ def parse_config(text: str, project_dir: Path, config_root: str = ".claude") -> 
     is_v2 = contract_version >= CONTRACT_V2
     memory_stack = _memory_stack(raw, memory, contract_version)
     memory_tier = _memory_tier(memory, memory_stack, warnings, malformed)
-    surface = _MemorySurface(block=memory, tier=memory_tier, project_dir=project_dir)
 
     return ProjectDescriptor(
         name=str(project.get("name") or project_dir.name),
@@ -847,17 +742,11 @@ def parse_config(text: str, project_dir: Path, config_root: str = ".claude") -> 
         memory_tier=memory_tier,
         memory_stack=memory_stack,
         memory_path=memory_path,
-        vault_path=_tier_gated_path(surface, "vault_path", TIER_VAULT, warnings),
-        graph_path=_tier_gated_path(surface, "graph_path", TIER_GRAPH, warnings),
-        rag_endpoint=_tier_gated_endpoint(surface, warnings),
         tooling=_extract_tooling(raw),
         deploy=_extract_deploy(raw) if is_v2 else None,
-        observability_path=(
-            _extract_observability_path(raw, project_dir, warnings) if is_v2 else None
-        ),
         hooks_expected=_extract_hooks_expected(raw) if is_v2 else (),
         host=str(project.get("project_init_host") or ""),
-        # Feature-detected, NOT version-gated (unlike deploy/observability/hooks,
+        # Feature-detected, NOT version-gated (unlike deploy/hooks,
         # which arrived *with* v2). `ci` is an additive field within v2, so the
         # contract version says nothing about whether a child emits it — project-init ADR-025
         # §4's rule is to detect the surface, not infer it from a version. A v1

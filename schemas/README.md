@@ -1,6 +1,6 @@
 # `--json` output schemas — the fleet → ambient-layer seam
 
-These freeze the five `--json` payloads that **the ambient layer consumes**,
+These freeze the four `--json` payloads that **the ambient layer consumes**,
 per its orchestrator-json contract. Before they existed the seam had no schema, no
 fixture and no producer-side validation, while the consumer side ran **live on a
 5-minute launchd timer** — so a field rename here broke a different repo at
@@ -9,7 +9,6 @@ runtime, with nothing in this repo going red (#219).
 | Verb | Schema | Golden fixture | Top-level shape |
 |---|---|---|---|
 | `snapshot --json` | `snapshot-v1.schema.json` | `fixtures/check/json-seam/snapshot-v1.json` | **bare array** |
-| `events --json` | `events-v1.schema.json` | `fixtures/check/json-seam/events-v1.json` | **bare array** |
 | `audit --json --digest` | `audit-digest-v1.schema.json` | `fixtures/check/json-seam/audit-digest-v1.json` | **object** |
 | `audit --json` | `audit-v1.schema.json` | `fixtures/check/json-seam/audit-v1.json` | **bare array** |
 | `watch --json` | `watch-v1.schema.json` | `fixtures/check/json-seam/watch-v1.json` | **object** |
@@ -39,15 +38,14 @@ and a test pins that in both directions.
 in-band — adding a key to an object is the textbook additive change
 (`digest.DIGEST_SCHEMA_VERSION`).
 
-`snapshot --json` and `events --json` emit **bare arrays**. There is nowhere in
-an array to put a version key, and **wrapping them in an envelope is a breaking
-change**: the consumer's statusline reads the cache as an array and its own
+`snapshot --json` emits a **bare array**. There is nowhere in an array to put a
+version key, and **wrapping it in an envelope is a breaking change**: the consumer's statusline reads the cache as an array and its own
 tests pin "an object where an array belongs" as a degradation case, so the wrap
 would blank the fleet tile on the next tick. The contract says a breaking change "bumps the version and lands lock-step" — and
 lock-step needs a simultaneous consumer release, which cannot be done from this
 repo alone.
 
-So for those two, the version lives in the schema file's `x-schema-version`, and
+So for that verb, the version lives in the schema file's `x-schema-version`, and
 a consumer freshness-checks its vendored copy the way the descriptor seam
 already does. **The in-band wrap is deferred, not forgotten** — see "Migrating
 to an in-band envelope" below.
@@ -58,13 +56,10 @@ because JSON Schema reserves no such keyword and a validator must ignore it.
 ## Provenance — what was observed vs. what was typed from the producer
 
 Every shape here was **derived from real emitted output** against a synthetic
-fleet (contract v2, git repos, a memory file, an observability log with a
-malformed line, a scaffold manifest with both a modified and a missing entry,
-a populated checks cache, and a project with a malformed `contract_version`).
-It is not generated from the dataclasses — and that distinction caught a real
-discrepancy: **`events --json` builds its item by hand in `_cmd_events` and
-omits `ProjectEvents.path`**, so a dataclass-generated schema would have
-required a key the producer never emits.
+fleet (contract v2, git repos, a memory file, a scaffold manifest with both a
+modified and a missing entry, a populated checks cache, and a project with a malformed `contract_version`).
+It is not generated from the dataclasses, so a field the producer stops emitting
+fails here instead of moving the schema with it.
 
 Two fields are typed loosely on purpose, and it is recorded here rather than
 hidden:
@@ -76,6 +71,16 @@ hidden:
 
 Tightening those needs a fixture with a live process and an in-flight run.
 Until then the schema says what is known and no more.
+
+## Retired fields in snapshot v1
+
+`vault_path`, `graph_path`, `rag_endpoint` and `observability_path` are required
+by v1, and the fleet no longer reads any of them. Removing a required key is
+breaking, so `snapshot --json` keeps emitting them as `null` (`""` for
+`rag_endpoint`), whatever the project declares. They go in `v2`.
+
+`events --json` was removed together with its schema: it had no reader, and the
+log it read is no longer written.
 
 ## Changing a payload
 
@@ -90,7 +95,7 @@ Until then the schema says what is known and no more.
 ## Migrating to an in-band envelope (deferred, needs the consumer)
 
 The end state the contract describes is every payload carrying
-`schema_version`. Getting the two arrays there:
+`schema_version`. Getting the snapshot array there:
 
 1. Add the envelope behind an opt-in flag so both shapes are emittable at once.
 2. The consumer migrates its readers to the envelope, keeping the bare-array fallback.

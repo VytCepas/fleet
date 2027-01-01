@@ -39,7 +39,6 @@ from fleet.registry import FleetConfig
         ("exit", "quit"),
         ("/ask what is broken", "ask"),
         ("cloud", "cloud"),
-        ("events alpha", "events"),
         ("detail alpha", "detail"),
         ("start alpha", "start"),
         ("stop alpha", "stop"),
@@ -119,7 +118,7 @@ def test_dispatch_check_persists_results_to_cache(fleet_dir: Path) -> None:
 
 def _deployable(fleet_dir: Path, name: str = "alpha") -> Path:
     """A service project that ships the workflow a dispatch would target."""
-    project = make_project_v2(fleet_dir, name, deploy_target="fly")
+    project = make_project_v2(fleet_dir, name, deploy_target="cloud-run")
     workflow = project / ".github/workflows/deploy.yml"
     workflow.parent.mkdir(parents=True, exist_ok=True)
     workflow.write_text("on: workflow_dispatch\n", encoding="utf-8")
@@ -318,12 +317,6 @@ def test_dispatch_cloud_reports_per_project(fleet_dir: Path, tmp_path: Path) -> 
     make_project(fleet_dir, "alpha")
     lines = list(dispatch(parse_command("cloud"), _ctx(fleet_dir, tmp_path / "checks.json")))
     assert lines[0] == "alpha: none — none"
-
-
-def test_dispatch_events_empty_fleet_says_none(fleet_dir: Path) -> None:
-    make_project(fleet_dir, "alpha")
-    lines = list(dispatch(parse_command("events"), _ctx(fleet_dir)))
-    assert lines == ["no events recorded"]
 
 
 def test_dispatch_detail_requires_project(fleet_dir: Path) -> None:

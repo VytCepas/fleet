@@ -28,8 +28,8 @@ def test_build_detail_summary_includes_language(fleet_dir: Path) -> None:
 
 
 def test_build_detail_v2_summary_includes_deploy_target(fleet_dir: Path) -> None:
-    descriptor = load_descriptor(make_project_v2(fleet_dir, "alpha", deploy_target="fly"))
-    assert "deploy: fly" in build_detail(descriptor).summary
+    descriptor = load_descriptor(make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run"))
+    assert "deploy: cloud-run" in build_detail(descriptor).summary
 
 
 def test_build_detail_without_cache_says_never_checked(fleet_dir: Path) -> None:

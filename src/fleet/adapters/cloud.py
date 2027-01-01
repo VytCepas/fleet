@@ -3,8 +3,7 @@
 The orchestrator is otherwise blind to runtime: it cannot see what revision
 of a ``delivery: service`` project is deployed or whether its health check
 passes. This adapter fills that gap **read-only**: probes go through the
-owning platform CLI (``flyctl``, ``gcloud``) via the shared timeout-bounded
-runner, health is a bounded stdlib HTTP GET, and no code path here ever
+platform CLI (``gcloud``) via the shared timeout-bounded runner, health is a bounded stdlib HTTP GET, and no code path here ever
 issues a mutating cloud command — mutations stay in review-gated CI
 (project-init ADR-012 credential separation).
 
@@ -85,7 +84,6 @@ SETTLE_UNKNOWN = "unknown"
 # says so rather than silently returning as though the wait had happened.
 SETTLE_UNSUPPORTED = "unsupported"
 
-_FLY_COMMAND = "flyctl status --json"
 _CLOUD_RUN_COMMAND = "gcloud run services describe {app} --region {region} --format=json"
 _DISPATCH_COMMAND = "gh workflow run {workflow} -f action={action}"
 # A GitLab child has no `gh` to dispatch with. trigger_upgrade already branches
@@ -136,27 +134,6 @@ def _loads(stdout: str) -> Any:
     except (ValueError, TypeError) as exc:
         _log.debug("unparseable JSON on stdout: %r", exc)
         return None
-
-
-def parse_fly_status(stdout: str) -> tuple[str, str]:
-    """Map ``flyctl status --json`` output to (state, revision) (pure).
-
-    Args:
-        stdout: JSON object from ``flyctl status``.
-
-    Returns:
-        The app state and version; anything unparseable is ``unknown``.
-    """
-    data = _loads(stdout)
-    if not isinstance(data, dict):
-        return STATE_UNKNOWN, ""
-    revision = str(data.get("Version") or "")
-    status = str(data.get("Status") or "").lower()
-    if data.get("Deployed") is True or status in {"deployed", "running"}:
-        return STATE_DEPLOYED, revision
-    if status in {"suspended", "stopped"}:
-        return STATE_STOPPED, revision
-    return STATE_UNKNOWN, revision
 
 
 def parse_cloud_run_status(stdout: str) -> tuple[str, str]:
@@ -236,10 +213,7 @@ def collect_cloud(descriptor: ProjectDescriptor, timeout: float = _PROBE_TIMEOUT
     if deploy is None or deploy.target == DEPLOY_NONE:
         return CloudStatus(project=descriptor.name)
 
-    if deploy.target == "fly":
-        result = run_command(_FLY_COMMAND, cwd=descriptor.path, timeout=timeout)
-        state, revision = parse_fly_status(result.stdout) if result.ok else (STATE_UNKNOWN, "")
-    elif deploy.target == "cloud-run":
+    if deploy.target == "cloud-run":
         # deploy.app/region are descriptor data, not vetted commands: quote
         # them so a hostile child config can't inject shell into the
         # nominally read-only cloud-status probe.

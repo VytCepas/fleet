@@ -1,7 +1,7 @@
 """The `--json` seam (#219): schemas are frozen, and the producer is held to them.
 
-Three verbs are consumed by the ambient layer (its orchestrator-json contract), and until
-this file existed the seam had no schema, no fixture and no producer-side check:
+Four payloads are consumed by the ambient layer (its orchestrator-json contract),
+and until this file existed the seam had no schema, no fixture and no producer-side check:
 a field rename broke a different repo at runtime with nothing here going red.
 
 TWO DISTINCT GUARANTEES, deliberately separate:
@@ -34,11 +34,10 @@ from fleet.__main__ import main
 SCHEMA_DIR = Path(__file__).resolve().parents[3] / "schemas"
 FIXTURE_DIR = Path(__file__).resolve().parents[3] / "fixtures" / "check" / "json-seam"
 
-# verb -> (schema file, golden fixture). The three the consumer reads; nothing else
+# verb -> (schema file, golden fixture). The ones the consumer reads; nothing else
 # on the CLI is frozen, and this mapping is the list of what is.
 CONSUMED = {
     "snapshot": ("snapshot-v1.schema.json", "snapshot-v1.json"),
-    "events": ("events-v1.schema.json", "events-v1.json"),
     "audit-digest": ("audit-digest-v1.schema.json", "audit-digest-v1.json"),
     "audit": ("audit-v1.schema.json", "audit-v1.json"),
     "watch": ("watch-v1.schema.json", "watch-v1.json"),
@@ -126,7 +125,7 @@ def test_snapshot_output_validates(fleet_dir: Path, capsys) -> None:
 
 
 def test_snapshot_output_validates_for_a_contract_v2_project(fleet_dir: Path, capsys) -> None:
-    """The minimal fleet above leaves `deploy`, `ci` and `observability_path` null.
+    """The minimal fleet above leaves `deploy` and `ci` null.
 
     A schema only checked against sparse output is a schema that never sees half
     its own fields, so a v2 project with a deploy block is validated too.
@@ -148,9 +147,22 @@ def test_snapshot_output_validates_a_project_with_a_malformed_field(
     assert payload[0]["descriptor"]["malformed"] == ["project_init_contract_version"]
 
 
-def test_events_output_validates(fleet_dir: Path, capsys) -> None:
-    payload = _emit(["events", "--root", str(_fleet(fleet_dir)), "--json"], capsys)
-    assert _validator("events-v1.schema.json").validate(payload) is None
+def test_snapshot_keeps_the_retired_v1_keys_empty(fleet_dir: Path, capsys) -> None:
+    # v1 requires these keys and nothing reads them: present, empty, whatever a config declares.
+    make_project(
+        fleet_dir,
+        "old",
+        config_text=(
+            "project:\n  name: old\n  project_init_contract_version: 2\n"
+            "memory:\n  stack: obsidian-graphify-rag\n  tier: 3\n  vault_path: notes\n"
+            "  graph_path: graph.json\n  rag_endpoint: http://127.0.0.1:8099\n"
+            "observability:\n  path: logs\n"
+        ),
+    )
+    payload = _emit(["snapshot", "--root", str(fleet_dir), "--json"], capsys)
+    descriptor = payload[0]["descriptor"]
+    retired = ("vault_path", "graph_path", "rag_endpoint", "observability_path")
+    assert [descriptor[key] for key in retired] == [None, None, "", None]
 
 
 def test_audit_digest_output_validates(fleet_dir: Path, capsys) -> None:

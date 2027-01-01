@@ -526,12 +526,12 @@ def test_forbidden_tasks_are_refused_even_if_added_to_healable(fleet_dir: Path) 
     from fleet import heal as heal_mod
 
     monkeypatched = (*heal_mod.HEALABLE_TASKS, "deploy")
-    project = make_project(fleet_dir, "alpha", tooling={"deploy": "flyctl deploy --now"})
+    project = make_project(fleet_dir, "alpha", tooling={"deploy": "gcloud run deploy"})
     descriptor = load_descriptor(project)
     original = heal_mod.HEALABLE_TASKS
     try:
         heal_mod.HEALABLE_TASKS = monkeypatched
-        assert "flyctl deploy --now" not in heal_mod._agent_allowed_tools(descriptor)
+        assert "gcloud run deploy" not in heal_mod._agent_allowed_tools(descriptor)
     finally:
         heal_mod.HEALABLE_TASKS = original
 
