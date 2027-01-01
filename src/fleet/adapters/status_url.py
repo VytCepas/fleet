@@ -146,7 +146,7 @@ def probe_status_url(descriptor: ProjectDescriptor, fetch: Fetcher | None = None
         return CI_UNKNOWN
     # BEFORE the fetcher, not inside it: the URL is a child repo's untrusted
     # descriptor field, and an injected test fetcher must not be reachable with
-    # a `file://` either. See urlguard for what is refused and what is not.
+    # a `file://` either. See url_guard for what is refused and what is not.
     if not is_probe_safe(descriptor.ci.status_url):
         return CI_UNKNOWN
     fetcher = fetch or _urllib_fetch
