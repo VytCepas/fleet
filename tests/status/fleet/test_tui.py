@@ -7,13 +7,13 @@ from pathlib import Path
 import pytest
 from conftest import make_project
 
-from projects_orchestrator.registry import FleetConfig
+from fleet.registry import FleetConfig
 
 textual = pytest.importorskip("textual")
 
 from textual.widgets import DataTable, Input, RichLog, TabbedContent  # noqa: E402
 
-from projects_orchestrator.tui import OrchestratorApp  # noqa: E402
+from fleet.tui import OrchestratorApp  # noqa: E402
 
 
 def _app(fleet_dir: Path) -> OrchestratorApp:

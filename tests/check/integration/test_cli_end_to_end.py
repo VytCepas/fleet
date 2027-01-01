@@ -26,7 +26,7 @@ from typing import Any
 from conftest import git_init, make_project
 from jsonschema import Draft202012Validator
 
-import projects_orchestrator
+import fleet
 
 _SCHEMAS = Path(__file__).resolve().parents[3] / "schemas"
 
@@ -76,13 +76,13 @@ def _fleet(root: Path) -> Path:
 def test_the_entry_point_reports_the_package_version() -> None:
     result = _cli("--version")
     assert result.returncode == 0, result.stderr
-    assert projects_orchestrator.__version__ in result.stdout
+    assert fleet.__version__ in result.stdout
 
 
 def test_snapshot_reads_real_repos_and_validates(tmp_path: Path) -> None:
     fleet = _fleet(tmp_path / "fleet")
     payload = _json("snapshot", "--root", str(fleet), "--json")
-    _valid("snapshot.v1.schema.json", payload)
+    _valid("snapshot-v1.schema.json", payload)
     status = {p["descriptor"]["name"]: p["status"] for p in payload}
     # The worktree is the same repo as alpha, not a third project (#260).
     assert sorted(status) == ["alpha", "beta"]
@@ -117,7 +117,7 @@ def test_checks_exit_zero_when_every_gate_passes(tmp_path: Path) -> None:
 
 def test_events_and_audit_digest_validate(tmp_path: Path) -> None:
     fleet = _fleet(tmp_path / "fleet")
-    _valid("events.v1.schema.json", _json("events", "--root", str(fleet), "--json"))
+    _valid("events-v1.schema.json", _json("events", "--root", str(fleet), "--json"))
     digest = _json("audit", "--root", str(fleet), "--json", "--digest")
-    _valid("audit-digest.v1.schema.json", digest)
+    _valid("audit-digest-v1.schema.json", digest)
     assert digest["schema_version"] == 1

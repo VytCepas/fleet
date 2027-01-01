@@ -7,7 +7,7 @@ from pathlib import Path
 
 from conftest import make_project
 
-from projects_orchestrator.adapters.project_init import (
+from fleet.adapters.scaffolder import (
     GITHUB_UPGRADE_WORKFLOW,
     GITLAB_UPGRADE_WORKFLOW,
     PLUGIN_MANIFEST,
@@ -20,8 +20,8 @@ from projects_orchestrator.adapters.project_init import (
     trigger_upgrade,
     upgrade_workflow_relpath,
 )
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.runner import RunResult
+from fleet.descriptor import load_descriptor
+from fleet.runner import RunResult
 
 _SCAFFOLD_JSON = json.dumps(
     {

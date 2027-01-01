@@ -21,11 +21,11 @@ from pathlib import Path
 import pytest
 from conftest import make_project
 
-from projects_orchestrator import campaign, runs
-from projects_orchestrator.cost import RunCost
-from projects_orchestrator.descriptor import ProjectDescriptor
-from projects_orchestrator.fleet import fleet_snapshots
-from projects_orchestrator.registry import FleetConfig, discover
+from fleet import campaign, runs
+from fleet.cost import RunCost
+from fleet.descriptor import ProjectDescriptor
+from fleet.fleet import fleet_snapshots
+from fleet.registry import FleetConfig, discover
 
 
 @pytest.fixture(autouse=True)
@@ -393,7 +393,7 @@ def test_cli_default_is_a_canary_of_one(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:
     # THE guard. Three projects match, but the default launches exactly ONE.
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     for name in ("alpha", "beta", "gamma"):
         _plain_repo(fleet_dir, name)
@@ -429,7 +429,7 @@ def test_cli_default_is_a_canary_of_one(
 def test_cli_apply_fans_out_to_all_outstanding(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     for name in ("alpha", "beta", "gamma"):
         _plain_repo(fleet_dir, name)
@@ -457,7 +457,7 @@ def test_cli_apply_fans_out_to_all_outstanding(
 def test_cli_dry_run_launches_nothing(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     _plain_repo(fleet_dir, "alpha")
     launched = []
@@ -475,7 +475,7 @@ def test_cli_zero_targets_reports_done_not_error(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:
     # THE criterion. A selector matching nothing is success, exit 0.
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     make_project(fleet_dir, "alpha")  # scaffolded — nothing matches scaffold=none
     called = []
@@ -490,7 +490,7 @@ def test_cli_zero_targets_reports_done_not_error(
 def test_cli_a_broken_file_exits_two_and_launches_nothing(
     fleet_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     called = []
     monkeypatch.setattr(campaign, "execute", lambda *a: called.append(a) or [])
@@ -508,7 +508,7 @@ def test_cli_a_handled_project_is_skipped_on_rerun(
 ) -> None:
     # Derived progress, end to end: a project with a PR-opened run for this task
     # drops out, so --apply only launches the untouched one.
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     _plain_repo(fleet_dir, "alpha")
     _plain_repo(fleet_dir, "beta")
@@ -545,7 +545,7 @@ def test_cli_a_handled_project_is_skipped_on_rerun(
 def test_cli_json_output(fleet_dir: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
     import json
 
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     _plain_repo(fleet_dir, "alpha")
     monkeypatch.setattr(
@@ -578,7 +578,7 @@ def test_cli_json_failure_still_exits_one(
 ) -> None:
     # THE guard for the JSON exit-code bug: a failed run reported as JSON must not
     # look like success to automation just because the render format changed.
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     _plain_repo(fleet_dir, "alpha")
     monkeypatch.setattr(
@@ -599,7 +599,7 @@ def test_cli_json_failure_still_exits_one(
 
 
 def test_cli_a_failing_canary_exits_one(fleet_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     _plain_repo(fleet_dir, "alpha")
     monkeypatch.setattr(
@@ -692,7 +692,7 @@ def test_project_init_boundary_holds_on_a_hookless_plain_repo(
     # pre-push hook, so the branch-only / draft-PR-only boundary must hold on
     # orchestrator muscle alone. Drive the campaign's real land path on an
     # unguarded plain repo and prove main is never written.
-    from projects_orchestrator import work
+    from fleet import work
 
     repo = _plain_repo(fleet_dir, "legacy")
     (repo / "README.md").write_text("legacy app\n", encoding="utf-8")
@@ -734,7 +734,7 @@ def _git(repo: Path, *args: str) -> None:
 def test_cli_campaign_project_init_by_name_canaries_one(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     _plain_repo(fleet_dir, "legacy-a")
     _plain_repo(fleet_dir, "legacy-b")

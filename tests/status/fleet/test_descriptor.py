@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from conftest import make_project, make_project_v2
 
-from projects_orchestrator.capabilities import load_capabilities
-from projects_orchestrator.descriptor import (
+from fleet.capabilities import load_capabilities
+from fleet.descriptor import (
     MEMORY_STACK_NONE,
     contract_label,
     load_descriptor,
@@ -16,7 +16,7 @@ from projects_orchestrator.descriptor import (
     parse_scaffold_version,
     resolve_config,
 )
-from projects_orchestrator.observability import observability_dir
+from fleet.observability import observability_dir
 
 
 def test_parse_scaffold_version_reads_dotted_integers() -> None:

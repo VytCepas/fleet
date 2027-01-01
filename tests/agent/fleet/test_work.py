@@ -18,8 +18,8 @@ from pathlib import Path
 import pytest
 from conftest import git_init, make_project
 
-from projects_orchestrator import runs, work
-from projects_orchestrator.descriptor import load_descriptor
+from fleet import runs, work
+from fleet.descriptor import load_descriptor
 
 
 @pytest.fixture(autouse=True)
@@ -335,7 +335,7 @@ def test_the_default_spawn_starts_a_detached_session(
 
 
 def test_cli_work_launch_and_list(fleet_dir: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     _repo(fleet_dir)
     # Stub the spawn so the CLI path launches nothing real, with a live pid.
@@ -351,7 +351,7 @@ def test_cli_work_launch_and_list(fleet_dir: Path, monkeypatch: pytest.MonkeyPat
 def test_cli_work_launch_on_a_non_repo_exits_nonzero(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     make_project(fleet_dir, "alpha", tooling={"lint": "true"})  # no git_init
     monkeypatch.setattr(work, "_default_spawn", lambda _argv, _log: os.getpid())
@@ -359,13 +359,13 @@ def test_cli_work_launch_on_a_non_repo_exits_nonzero(
 
 
 def test_cli_work_stop_unknown_run_exits_two() -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     assert main(["work", "--stop", "no-such-run"]) == 2
 
 
 def test_cli_work_list_empty_is_friendly(capsys) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     assert main(["work", "--list"]) == 0
     assert "no agent runs" in capsys.readouterr().out
@@ -485,7 +485,7 @@ def test_clear_reports_failure_when_the_record_cannot_be_removed(
 
 
 def test_cli_work_clear(capsys) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     runs.save(runs.AgentRun(id="r1", project="alpha", task="t", state=runs.PR_OPENED))
     assert main(["work", "--clear", "r1"]) == 0
@@ -494,7 +494,7 @@ def test_cli_work_clear(capsys) -> None:
 
 
 def test_cli_work_clear_refuses_active_run(fleet_dir: Path, capsys) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     run = work.launch(_repo(fleet_dir), "t", spawn=_recording_spawn([]))
     assert main(["work", "--clear", run.id]) == 2
@@ -502,7 +502,7 @@ def test_cli_work_clear_refuses_active_run(fleet_dir: Path, capsys) -> None:
 
 
 def test_cli_work_clear_reports_a_failed_removal(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     runs.save(runs.AgentRun(id="r1", project="alpha", task="t", state=runs.PR_OPENED))
     monkeypatch.setattr(work.runs, "forget", lambda _run_id: False)
@@ -602,7 +602,7 @@ def test_attach_without_a_needs_human_run_returns_none() -> None:
 
 
 def test_cli_work_attach(fleet_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     run = _launched(fleet_dir)
     runs.finish(run, runs.NEEDS_HUMAN, detail="which db?")
@@ -617,8 +617,8 @@ def test_cli_work_attach_honours_the_fleet_files_model_table(
 ) -> None:
     # #324 review: --attach returned before anything loaded the fleet file, so a
     # models.attach override was ignored and the shipped choice launched instead.
-    from projects_orchestrator import models
-    from projects_orchestrator.__main__ import main
+    from fleet import models
+    from fleet.__main__ import main
 
     run = _launched(fleet_dir)
     runs.finish(run, runs.NEEDS_HUMAN, detail="which db?")
@@ -636,7 +636,7 @@ def test_cli_work_attach_honours_the_fleet_files_model_table(
 
 
 def test_cli_work_attach_without_a_needs_human_run_exits_two(fleet_dir: Path, capsys) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     _repo(fleet_dir)  # a project, but no needs-human run
     assert main(["work", "alpha", "--attach", "--root", str(fleet_dir)]) == 2
@@ -687,7 +687,7 @@ def test_attach_returns_none_when_the_session_cannot_start(fleet_dir: Path) -> N
 def test_cli_work_attach_reports_a_session_failure(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     run = _launched(fleet_dir)
     runs.finish(run, runs.NEEDS_HUMAN, detail="which db?")
@@ -830,7 +830,7 @@ def test_the_default_agent_caps_spend_at_the_given_budget(
 def test_cli_work_budget_flag_sets_the_runs_cap(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     _repo(fleet_dir)
     monkeypatch.setattr(work, "_default_spawn", lambda _argv, _log: os.getpid())
@@ -849,7 +849,7 @@ def test_cli_work_budget_flag_sets_the_runs_cap(
 def test_cli_work_without_budget_uses_the_default(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     _repo(fleet_dir)
     monkeypatch.setattr(work, "_default_spawn", lambda _argv, _log: os.getpid())
@@ -864,7 +864,7 @@ def test_cli_work_without_budget_uses_the_default(
 
 
 def test_cli_work_rejects_a_non_positive_budget(fleet_dir: Path, capsys) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     _repo(fleet_dir)
     assert main(["work", "alpha", "t", "--budget", "0", "--root", str(fleet_dir)]) == 2
@@ -872,7 +872,7 @@ def test_cli_work_rejects_a_non_positive_budget(fleet_dir: Path, capsys) -> None
 
 
 def test_cli_work_rejects_a_non_finite_budget(fleet_dir: Path, capsys) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     _repo(fleet_dir)
     assert main(["work", "alpha", "t", "--budget", "inf", "--root", str(fleet_dir)]) == 2
@@ -937,7 +937,7 @@ def test_the_attach_session_carries_model_effort_and_fallback(
 def test_the_launchers_read_the_table_not_a_literal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from projects_orchestrator import models
+    from fleet import models
 
     table = {
         **models.DEFAULT_TABLE,
@@ -980,7 +980,7 @@ def test_the_detached_wrapper_runs_the_choice_recorded_at_launch(
 ) -> None:
     # The wrapper is a separate process that never read fleet.yaml: it must run
     # what the LAUNCHER chose (and recorded), not whatever a fresh process defaults to.
-    from projects_orchestrator import models
+    from fleet import models
 
     launch_table = {**models.DEFAULT_TABLE, models.WORK: models.ModelChoice("haiku", "low", "opus")}
     monkeypatch.setattr(models, "_active", launch_table)
@@ -1021,6 +1021,6 @@ def test_a_corrupt_recorded_model_is_not_passed_to_the_cli(
 
 def test_a_campaign_launch_inherits_the_work_choice() -> None:
     # campaign dispatches through work.launch (its production seam), so it inherits.
-    from projects_orchestrator import campaign
+    from fleet import campaign
 
     assert campaign.default_seams().launch is work.launch

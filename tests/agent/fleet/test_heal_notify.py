@@ -16,10 +16,10 @@ from pathlib import Path
 import pytest
 from conftest import git_init, make_project
 
-from projects_orchestrator.__main__ import main
-from projects_orchestrator.checks import CheckResult
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.heal import (
+from fleet.__main__ import main
+from fleet.checks import CheckResult
+from fleet.descriptor import load_descriptor
+from fleet.heal import (
     FIXED,
     MODE_NOTIFY,
     NOTIFIED,
@@ -30,7 +30,7 @@ from projects_orchestrator.heal import (
     heal_fleet,
     heal_project,
 )
-from projects_orchestrator.notify import heal_payload, heal_webhook_sink
+from fleet.notify import heal_payload, heal_webhook_sink
 
 
 @pytest.fixture(autouse=True)
@@ -42,7 +42,7 @@ def _isolate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         message = "a test reached the REAL coding agent — inject agent_run instead"
         raise AssertionError(message)
 
-    monkeypatch.setattr("projects_orchestrator.heal._default_agent_run", _explode)
+    monkeypatch.setattr("fleet.heal._default_agent_run", _explode)
 
 
 def _fail(task: str) -> dict[str, CheckResult]:
@@ -207,8 +207,8 @@ def test_a_healed_project_reaches_the_webhook_with_its_pr_url(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     _healable(fleet_dir, tmp_path)
-    monkeypatch.setattr("projects_orchestrator.heal._default_agent_run", _fixing_agent)
-    monkeypatch.setattr("projects_orchestrator.heal._default_open_pr", _opened_pr)
+    monkeypatch.setattr("fleet.heal._default_agent_run", _fixing_agent)
+    monkeypatch.setattr("fleet.heal._default_open_pr", _opened_pr)
     assert main(["heal", "alpha", "--root", str(fleet_dir), "--webhook", hook.url]) == 1
     [post] = hook.posts
     [heal] = post["heals"]  # type: ignore[misc]
@@ -221,7 +221,7 @@ def test_a_failed_heal_reaches_the_webhook_with_its_diagnosis(
     fleet_dir: Path, hook: _Hook, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     git_init(make_project(fleet_dir, "alpha", tooling={"lint": "false"}))
-    monkeypatch.setattr("projects_orchestrator.heal._default_agent_run", _useless_agent)
+    monkeypatch.setattr("fleet.heal._default_agent_run", _useless_agent)
     main(["heal", "alpha", "--root", str(fleet_dir), "--webhook", hook.url])
     [post] = hook.posts
     [heal] = post["heals"]  # type: ignore[misc]

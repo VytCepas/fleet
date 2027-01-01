@@ -30,8 +30,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "src"))
 
-from projects_orchestrator.doctor import CONTRACT_VERSION_MAX  # noqa: E402
-from projects_orchestrator.freshness import (  # noqa: E402
+from fleet.doctor import CONTRACT_VERSION_MAX  # noqa: E402
+from fleet.freshness import (  # noqa: E402
     STALE,
     ContractProbe,
     compare,

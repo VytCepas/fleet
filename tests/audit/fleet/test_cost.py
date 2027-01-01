@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from projects_orchestrator.cost import (
+from fleet.cost import (
     UNKNOWN,
     CostTotal,
     RunCost,

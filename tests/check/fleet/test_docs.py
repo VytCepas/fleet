@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from projects_orchestrator.__main__ import _build_parser
+from fleet.__main__ import _build_parser
 
 _ROOT = Path(__file__).resolve().parents[3]
 

@@ -9,7 +9,7 @@ import pytest
 import yaml
 from conftest import make_project
 
-from projects_orchestrator.registry import (
+from fleet.registry import (
     _HINT_BUDGET,
     FleetConfig,
     _git_dirs,
@@ -149,7 +149,7 @@ def test_a_scanned_project_with_a_symlinked_layout_dir_is_named_as_refused(tmp_p
 
 
 def test_a_regular_descriptor_names_no_refusal(tmp_path: Path) -> None:
-    from projects_orchestrator.descriptor import refused_symlink
+    from fleet.descriptor import refused_symlink
 
     project = make_project(tmp_path, "plain", layout=".agents")
     assert refused_symlink(project) == ""
@@ -915,7 +915,7 @@ def test_the_hint_does_not_spend_its_budget_walking_worktrees(
 ) -> None:
     # A worktree's tree is its repository's tree again; walking it is what used up
     # the whole budget on a box with forty of them, so the search "stopped looking".
-    import projects_orchestrator.registry as registry
+    import fleet.registry as registry
 
     canonical = _governed_repo(tmp_path, "mono", "https://github.com/acme/mono.git")
     _git(canonical, "worktree", "add", "-q", "-b", "t", str(tmp_path / "mono-wt"))

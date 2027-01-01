@@ -153,11 +153,11 @@ def test_the_scan_reaches_the_files_it_claims_to() -> None:
     top = _top()
     scanned = {p.relative_to(top).as_posix() for p in _scanned_files() if p.is_relative_to(top)}
     for required in (
-        "src/projects_orchestrator/descriptor.py",
-        "src/projects_orchestrator/digest.py",
+        "src/fleet/descriptor.py",
+        "src/fleet/digest.py",
         "README.md",
         "schemas/README.md",
-        "schemas/snapshot.v1.schema.json",
+        "schemas/snapshot-v1.schema.json",
         "tests/check/fleet/test_json_seam.py",
         "AGENTS.md",
         ".github/hooks/pre-push",
@@ -182,7 +182,7 @@ def test_the_shipped_set_is_read_and_every_exemption_is_still_shipped() -> None:
     build no longer ships is a stale excuse that would widen the next one.
     """
     ships = _shipped()
-    assert "src/projects_orchestrator" in ships, f"read {sorted(ships)} out of pyproject.toml"
+    assert "src/fleet" in ships, f"read {sorted(ships)} out of pyproject.toml"
     assert "README.md" in ships, "the wheel's long description is shipped too"
     stale = sorted(path for path in _SCAN_EXEMPT if path not in ships)
     assert not stale, "_SCAN_EXEMPT names paths pyproject.toml no longer ships:\n  " + "\n  ".join(

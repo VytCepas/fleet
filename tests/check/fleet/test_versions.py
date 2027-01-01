@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from projects_orchestrator import versions
+from fleet import versions
 
 _SHA = "df4cb1c069e1874edd31b4311f1884172cec0e10"
 _OTHER = "0123456789abcdef0123456789abcdef01234567"

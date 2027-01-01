@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from projects_orchestrator.gcloud_identity import (
+from fleet.gcloud_identity import (
     CONFIG_DIR_ENV,
     gcloud_config_dir,
     gcloud_env,

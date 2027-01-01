@@ -6,8 +6,8 @@ from pathlib import Path
 
 from conftest import add_graph, add_memory, make_memory_project, make_project
 
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.memory import (
+from fleet.descriptor import load_descriptor
+from fleet.memory import (
     MODE_GRAPH,
     MODE_GREP,
     MODE_RAG,

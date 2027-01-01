@@ -7,10 +7,10 @@ from pathlib import Path
 import pytest
 from conftest import add_memory, make_project, make_project_v2
 
-from projects_orchestrator import cache
-from projects_orchestrator.adapters import cloud, forge
-from projects_orchestrator.controller import ControllerContext, dispatch, parse_command
-from projects_orchestrator.registry import FleetConfig
+from fleet import cache
+from fleet.adapters import cloud, forge
+from fleet.controller import ControllerContext, dispatch, parse_command
+from fleet.registry import FleetConfig
 
 
 @pytest.mark.parametrize(
@@ -190,7 +190,7 @@ def test_dispatch_status_all_on_empty_fleet_does_not_crash(tmp_path: Path) -> No
 def test_dispatch_memory_empty_query_shows_usage(fleet_dir: Path) -> None:
     make_project(fleet_dir, "alpha")
     # An empty args tuple (reachable via the /ask verb path) must not crash.
-    from projects_orchestrator.controller import Intent, _dispatch_memory
+    from fleet.controller import Intent, _dispatch_memory
 
     lines = list(_dispatch_memory(_ctx(fleet_dir), Intent(verb="memory")))
     assert lines == ["usage: memory <query>"]
@@ -432,7 +432,7 @@ def test_dispatch_work_launches_no_agent(fleet_dir: Path, monkeypatch: pytest.Mo
     # THE guard (criterion 2): asserted on BEHAVIOUR, not a returned status. Even
     # if a future edit wired a launcher in, this spy would catch it — the shortest
     # path from a typo (or the /ask model) to a running agent must end at a string.
-    from projects_orchestrator import work
+    from fleet import work
 
     launches: list[str] = []
     monkeypatch.setattr(work, "launch", lambda *_a, **_k: launches.append("launch") or None)
@@ -450,7 +450,7 @@ def test_ask_resolving_to_work_proposes_but_launches_nothing(
 ) -> None:
     # The /ask model may route "have an agent fix alpha" to a work intent — and
     # the controller must still only PROPOSE it. End to end: ask -> work -> string.
-    from projects_orchestrator import work
+    from fleet import work
 
     monkeypatch.setenv("FLEET_AGENT_ASK_MODEL", "claude-test")
     launches: list[str] = []

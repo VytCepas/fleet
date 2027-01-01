@@ -5,8 +5,8 @@ Notable changes to the `projects-orchestrator` tool itself. The format follows
 [Semantic Versioning](https://semver.org/).
 
 A release moves the `Unreleased` entries under a new version heading, and that
-heading must equal `__version__` in `src/projects_orchestrator/__init__.py`, the
-version's only source. `tests/test_version.py` fails when they disagree.
+heading must equal `__version__` in `src/fleet/__init__.py`, the
+version's only source. `tests/status/fleet/test_version.py` fails when they disagree.
 
 ## [Unreleased]
 

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from conftest import add_memory, make_project
 
-from projects_orchestrator.__main__ import main
+from fleet.__main__ import main
 
 
 def _notes(fleet_dir: Path, count: int, body: str = "walrus one\nwalrus two") -> Path:

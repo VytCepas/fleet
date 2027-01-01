@@ -6,9 +6,9 @@ from pathlib import Path
 
 from conftest import add_memory, git_init, make_project, make_project_v2
 
-from projects_orchestrator.checks import CheckResult
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.detail import build_detail, recent_commits, render_detail
+from fleet.checks import CheckResult
+from fleet.descriptor import load_descriptor
+from fleet.detail import build_detail, recent_commits, render_detail
 
 
 def test_recent_commits_lists_subjects(fleet_dir: Path) -> None:

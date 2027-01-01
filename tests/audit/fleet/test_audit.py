@@ -6,9 +6,9 @@ from pathlib import Path
 
 from conftest import add_memory, make_project
 
-from projects_orchestrator.audit import audit_project, render_markdown
-from projects_orchestrator.checks import CheckResult
-from projects_orchestrator.descriptor import load_descriptor
+from fleet.audit import audit_project, render_markdown
+from fleet.checks import CheckResult
+from fleet.descriptor import load_descriptor
 
 
 def _report(fleet_dir: Path, cached: dict | None = None, name: str = "alpha"):

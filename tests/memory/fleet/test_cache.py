@@ -6,9 +6,9 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
-from projects_orchestrator import cache
-from projects_orchestrator.cache import cache_path, drop_result, load_results, save_results
-from projects_orchestrator.checks import CheckResult
+from fleet import cache
+from fleet.cache import cache_path, drop_result, load_results, save_results
+from fleet.checks import CheckResult
 
 
 def _result(project: str = "alpha", task: str = "lint", status: str = "pass") -> CheckResult:

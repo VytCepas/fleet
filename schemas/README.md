@@ -8,9 +8,9 @@ runtime, with nothing in this repo going red (#219).
 
 | Verb | Schema | Golden fixture | Top-level shape |
 |---|---|---|---|
-| `snapshot --json` | `snapshot.v1.schema.json` | `fixtures/check/json-seam/snapshot-v1.json` | **bare array** |
-| `events --json` | `events.v1.schema.json` | `fixtures/check/json-seam/events-v1.json` | **bare array** |
-| `audit --json --digest` | `audit-digest.v1.schema.json` | `fixtures/check/json-seam/audit-digest-v1.json` | **object** |
+| `snapshot --json` | `snapshot-v1.schema.json` | `fixtures/check/json-seam/snapshot-v1.json` | **bare array** |
+| `events --json` | `events-v1.schema.json` | `fixtures/check/json-seam/events-v1.json` | **bare array** |
+| `audit --json --digest` | `audit-digest-v1.schema.json` | `fixtures/check/json-seam/audit-digest-v1.json` | **object** |
 | `audit --json` | `audit-v1.schema.json` | `fixtures/check/json-seam/audit-v1.json` | **bare array** |
 | `watch --json` | `watch-v1.schema.json` | `fixtures/check/json-seam/watch-v1.json` | **object** |
 
@@ -82,7 +82,7 @@ Until then the schema says what is known and no more.
 1. **Additive** (a new key, a new enum member): edit the schema, regenerate the
    fixture, keep the version. `tests/check/fleet/test_json_seam.py` must stay green.
 2. **Breaking** (rename, retype, remove, or wrapping an array in an envelope):
-   bump to `v2` as a **new file** (`snapshot.v2.schema.json`), keep `v1` until
+   bump to `v2` as a **new file** (`snapshot-v2.schema.json`), keep `v1` until
    every consumer has migrated, and land it lock-step with the consumer. Do not edit a
    `v1` file into a `v2` meaning — a consumer's vendored copy is keyed on that
    name.

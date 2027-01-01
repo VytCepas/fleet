@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from conftest import make_project
 
-from projects_orchestrator.checks import CheckResult
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.upgrade import build_row, plan_status, plugin_status, upgrade_plan
+from fleet.checks import CheckResult
+from fleet.descriptor import load_descriptor
+from fleet.upgrade import build_row, plan_status, plugin_status, upgrade_plan
 
 
 def test_plan_status_ok_when_current() -> None:

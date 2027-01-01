@@ -15,7 +15,7 @@ Type=oneshot
 #
 # Deliberately NOT the orchestrator's own checkout. The clone directory name is
 # not ours to predict — `git clone` produces `projects-orchestrator`, but a given
-# machine may well hold `projects_orchestrator` — and a WorkingDirectory that does
+# machine may well hold `fleet` — and a WorkingDirectory that does
 # not exist makes systemd fail the unit before the digest can run at all. `%h`
 # always exists, and the fleet root is passed explicitly below rather than being
 # inferred from the working directory.

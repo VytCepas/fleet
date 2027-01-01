@@ -123,8 +123,8 @@ def _shipped_guards() -> list[str]:
         ".claude/settings.json",
         ".codex/hooks.json",
         "contrib/systemd/fleet-controller-heal.timer",
-        "src/projects_orchestrator/sandbox.py",
-        "src/projects_orchestrator/landing.py",
+        "src/fleet/sandbox.py",
+        "src/fleet/landing.py",
         ".agents/ship.conf",
         ".agents/protected-paths.tsv",
         ".github/CODEOWNERS",
@@ -142,7 +142,7 @@ def test_every_hook_is_protected():
 @pytest.mark.parametrize(
     "path",
     [
-        "src/projects_orchestrator/fleet.py",
+        "src/fleet/fleet.py",
         "tests/status/fleet/test_fleet.py",
         "docs/index.md",
         "README.md",

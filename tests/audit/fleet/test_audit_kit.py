@@ -10,8 +10,8 @@ from pathlib import Path
 
 from conftest import make_project
 
-from projects_orchestrator.audit import audit_project
-from projects_orchestrator.descriptor import load_descriptor
+from fleet.audit import audit_project
+from fleet.descriptor import load_descriptor
 
 
 def _kit(fleet_dir: Path, name: str = "alpha"):
@@ -110,6 +110,6 @@ def test_a_reader_that_cannot_run_does_not_raise(fleet_dir: Path, monkeypatch) -
     def _boom(*_args: object, **_kwargs: object) -> None:
         raise OSError("no sh")
 
-    monkeypatch.setattr("projects_orchestrator.audit.subprocess.run", _boom)
+    monkeypatch.setattr("fleet.audit.subprocess.run", _boom)
     finding = _kit(fleet_dir)
     assert finding.severity == "warn" and "could not run" in finding.message

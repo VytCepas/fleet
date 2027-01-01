@@ -22,10 +22,10 @@ from pathlib import Path
 import pytest
 from conftest import make_project
 
-import projects_orchestrator.__main__ as cli
-from projects_orchestrator.__main__ import main
-from projects_orchestrator.adapters.cloud import CloudStatus
-from projects_orchestrator.registry import RegisterOutcome
+import fleet.__main__ as cli
+from fleet.__main__ import main
+from fleet.adapters.cloud import CloudStatus
+from fleet.registry import RegisterOutcome
 
 Setup = Callable[[Path, Path, pytest.MonkeyPatch], list[str]]
 

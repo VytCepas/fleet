@@ -7,7 +7,7 @@ from pathlib import Path
 
 from conftest import make_project
 
-from projects_orchestrator.ask import (
+from fleet.ask import (
     ALLOWED_VERBS,
     DISABLED_MESSAGE,
     NO_KEY_MESSAGE,
@@ -15,8 +15,8 @@ from projects_orchestrator.ask import (
     parse_intent_reply,
     resolve_ask,
 )
-from projects_orchestrator.controller import ControllerContext, Intent, dispatch, parse_command
-from projects_orchestrator.registry import FleetConfig
+from fleet.controller import ControllerContext, Intent, dispatch, parse_command
+from fleet.registry import FleetConfig
 
 
 def test_resolve_ask_disabled_by_default() -> None:
@@ -101,7 +101,7 @@ def test_parse_intent_reply_accepts_memory_with_args() -> None:
 
 def test_extract_text_prefers_first_text_block() -> None:
     # Thinking-enabled models put a thinking block first; take the text block.
-    from projects_orchestrator.ask import _extract_text
+    from fleet.ask import _extract_text
 
     payload = {
         "content": [
@@ -139,8 +139,7 @@ def test_dispatch_ask_enabled_runs_selected_intent(
     assert any("alpha lint: PASS" in line for line in lines)
 
 
-def test_the_old_env_name_still_enables_ask_until_it_is_retired() -> None:
-    """ORCHESTRATOR_ASK_MODEL was renamed FLEET_AGENT_ASK_MODEL; both work until 2026-12-01."""
-    assert resolve_ask("x", ("alpha",), {"ORCHESTRATOR_ASK_MODEL": "m"}) == NO_KEY_MESSAGE
+def test_only_the_current_env_name_enables_ask() -> None:
+    """The old ORCHESTRATOR_ASK_MODEL stopped working on 2026-12-01 (fleet#387)."""
+    assert resolve_ask("x", ("alpha",), {"ORCHESTRATOR_ASK_MODEL": "m"}) == DISABLED_MESSAGE
     assert resolve_ask("x", ("alpha",), {"FLEET_AGENT_ASK_MODEL": "m"}) == NO_KEY_MESSAGE
-    assert resolve_ask("x", ("alpha",), {}) == DISABLED_MESSAGE

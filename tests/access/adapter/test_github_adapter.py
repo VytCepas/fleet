@@ -7,14 +7,14 @@ from pathlib import Path
 
 from conftest import make_project
 
-from projects_orchestrator.adapters.github import (
+from fleet.adapters.github import (
     GithubStatus,
     as_check_results,
     collect_github,
     parse_ci_conclusion,
     parse_pr_count,
 )
-from projects_orchestrator.descriptor import load_descriptor
+from fleet.descriptor import load_descriptor
 
 
 def test_parse_ci_conclusion_success_is_pass() -> None:
@@ -54,7 +54,7 @@ def test_parse_pr_count_garbage_is_none() -> None:
 
 def test_pr_command_overrides_gh_default_page_size() -> None:
     # Without --limit, gh caps the list at 30, silently undercounting backlogs.
-    from projects_orchestrator.adapters.github import _PR_COMMAND
+    from fleet.adapters.github import _PR_COMMAND
 
     assert "--limit" in _PR_COMMAND
 

@@ -132,7 +132,7 @@ inventory, never an error.
 
 ## 6. `project-init --json <target>` — the registration seam
 
-Read by `adapters/project_init.py` (`parse_scaffold_result`) and the `register`
+Read by `adapters/scaffolder.py` (`parse_scaffold_result`) and the `register`
 command. project-init emits this JSON "for a root orchestrator driving
 project-init" (#510): the freshly-scaffolded `target`, its `contract_version`,
 `config` path, `memory` tier/stack, `files_created`, and `conflicts`. `register`

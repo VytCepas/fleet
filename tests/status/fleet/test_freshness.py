@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from projects_orchestrator.freshness import (
+from fleet.freshness import (
     FRESH,
     STALE,
     UNKNOWN,

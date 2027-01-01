@@ -7,8 +7,8 @@ from pathlib import Path
 
 from conftest import make_project, make_project_v2
 
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.observability import (
+from fleet.descriptor import load_descriptor
+from fleet.observability import (
     GuardEvent,
     filter_since,
     load_events,

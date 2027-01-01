@@ -7,7 +7,7 @@ from pathlib import Path
 
 from conftest import make_project
 
-from projects_orchestrator.adapters.gitlab import (
+from fleet.adapters.gitlab import (
     GitlabStatus,
     as_check_results,
     collect_gitlab,
@@ -15,7 +15,7 @@ from projects_orchestrator.adapters.gitlab import (
     parse_pipeline_status,
     provider_is_gitlab,
 )
-from projects_orchestrator.descriptor import load_descriptor
+from fleet.descriptor import load_descriptor
 
 _GITLAB_CONFIG = (
     "project:\n  name: alpha\n  project_init_contract_version: 1\n"

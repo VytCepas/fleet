@@ -7,10 +7,10 @@ from pathlib import Path
 
 from conftest import make_project
 
-from projects_orchestrator.checks import CheckResult
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.fleet import collect_snapshot
-from projects_orchestrator.notify import (
+from fleet.checks import CheckResult
+from fleet.descriptor import load_descriptor
+from fleet.fleet import collect_snapshot
+from fleet.notify import (
     CRITICAL,
     WARNING,
     Alert,

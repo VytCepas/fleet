@@ -16,11 +16,11 @@ from pathlib import Path
 import pytest
 from conftest import git_init, make_project
 
-from projects_orchestrator import landing, status
-from projects_orchestrator.__main__ import main
-from projects_orchestrator.checks import CheckResult
-from projects_orchestrator.descriptor import ProjectDescriptor, load_descriptor
-from projects_orchestrator.heal import (
+from fleet import landing, status
+from fleet.__main__ import main
+from fleet.checks import CheckResult
+from fleet.descriptor import ProjectDescriptor, load_descriptor
+from fleet.heal import (
     FIXED,
     MODE_FIX,
     MODE_NOTIFY,
@@ -29,8 +29,8 @@ from projects_orchestrator.heal import (
     HealResult,
     heal_fleet,
 )
-from projects_orchestrator.heal_issues import heal_issue_sink
-from projects_orchestrator.runner import RunResult
+from fleet.heal_issues import heal_issue_sink
+from fleet.runner import RunResult
 
 
 @pytest.fixture(autouse=True)
@@ -42,7 +42,7 @@ def _isolate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         message = "a test reached the REAL coding agent — notify mode must never start one"
         raise AssertionError(message)
 
-    monkeypatch.setattr("projects_orchestrator.heal._default_agent_run", _explode)
+    monkeypatch.setattr("fleet.heal._default_agent_run", _explode)
 
 
 _FAKE_TIP = "0123456789abcdef"
@@ -130,7 +130,7 @@ class _FakeGitHub:
 @pytest.fixture
 def github(monkeypatch: pytest.MonkeyPatch) -> _FakeGitHub:
     fake = _FakeGitHub()
-    monkeypatch.setattr("projects_orchestrator.landing._run_argv", fake)
+    monkeypatch.setattr("fleet.landing._run_argv", fake)
     return fake
 
 

@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from projects_orchestrator import runner
-from projects_orchestrator.runner import run_command
+from fleet import runner
+from fleet.runner import run_command
 
 
 def test_run_command_success_captures_stdout(tmp_path: Path) -> None:

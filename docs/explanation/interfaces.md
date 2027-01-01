@@ -15,7 +15,7 @@ disagree with another.
 ## The shared layer
 
 Everything the surfaces render flows from
-[`fleet.py`](../../src/projects_orchestrator/fleet.py):
+[`fleet.py`](../../src/fleet/fleet.py):
 
 - **`COLUMNS`** — the ordered column set. It is defined once; every surface
   iterates it.

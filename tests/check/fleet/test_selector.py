@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 from conftest import git_init, make_project
 
-from projects_orchestrator.fleet import fleet_snapshots
-from projects_orchestrator.registry import FleetConfig, discover
-from projects_orchestrator.selector import (
+from fleet.fleet import fleet_snapshots
+from fleet.registry import FleetConfig, discover
+from fleet.selector import (
     FIELDS,
     SelectorError,
     Term,
@@ -229,7 +229,7 @@ def test_an_unscaffolded_repo_is_invisible_without_include_plain_repos(fleet_dir
 
 
 def test_cli_status_filters_with_where(fleet_dir: Path, capsys) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     make_project(fleet_dir, "alpha")
     make_project(fleet_dir, "beta")
@@ -245,7 +245,7 @@ def test_cli_status_where_still_flags_behind_against_the_full_fleet(
     # Filtering the table must not hide that a shown project is behind a project
     # the filter excluded. `status --where name=alpha` renders alpha's Latest as
     # `behind`, because beta (newer, filtered out) is still the version reference.
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     make_project(fleet_dir, "alpha")
     make_project(fleet_dir, "beta", config_text="project:\n  project_init_version: 0.6.0\n")
@@ -258,7 +258,7 @@ def test_cli_status_where_still_flags_behind_against_the_full_fleet(
 
 def test_cli_an_unknown_field_exits_two(fleet_dir: Path, capsys) -> None:
     # It must NOT exit 0 with an empty table, which reads as "all healthy".
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     make_project(fleet_dir, "alpha")
     assert main(["status", "--root", str(fleet_dir), "--where", "cli=fail"]) == 2
@@ -266,7 +266,7 @@ def test_cli_an_unknown_field_exits_two(fleet_dir: Path, capsys) -> None:
 
 
 def test_cli_a_selector_matching_nothing_says_so(fleet_dir: Path, capsys) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     make_project(fleet_dir, "alpha")
     assert main(["status", "--root", str(fleet_dir), "--where", "name=nope"]) == 0
@@ -279,8 +279,8 @@ def test_cli_work_where_is_dry_run_by_default(
     # THE guard. A --where that matches forty projects would launch forty agents,
     # and the most likely reason it matches forty is that the filter is wrong.
     # Assert on BEHAVIOUR: no run is launched without --apply.
-    from projects_orchestrator import work
-    from projects_orchestrator.__main__ import main
+    from fleet import work
+    from fleet.__main__ import main
 
     make_project(fleet_dir, "alpha")
     launched: list[str] = []
@@ -299,8 +299,8 @@ def test_cli_work_where_is_dry_run_by_default(
 def test_cli_work_where_launches_with_apply(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from projects_orchestrator import runs, work
-    from projects_orchestrator.__main__ import main
+    from fleet import runs, work
+    from fleet.__main__ import main
 
     make_project(fleet_dir, "alpha")
     make_project(fleet_dir, "beta")
@@ -320,8 +320,8 @@ def test_cli_work_where_with_a_bad_field_launches_nothing(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Even with --apply: a typo must not fan out across the whole fleet.
-    from projects_orchestrator import work
-    from projects_orchestrator.__main__ import main
+    from fleet import work
+    from fleet.__main__ import main
 
     make_project(fleet_dir, "alpha")
     launched: list[str] = []

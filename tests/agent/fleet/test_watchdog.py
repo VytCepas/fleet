@@ -12,7 +12,7 @@ import datetime as _dt
 import json
 from pathlib import Path
 
-from projects_orchestrator import watchdog
+from fleet import watchdog
 
 _NOW = _dt.datetime(2026, 9, 16, 12, 0, 0, tzinfo=_dt.UTC)
 _HOUR = 3600

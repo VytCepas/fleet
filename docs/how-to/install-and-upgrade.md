@@ -104,7 +104,7 @@ work is at the top.
 ## The version
 
 The version has one source, `__version__` in
-`src/projects_orchestrator/__init__.py`. `pyproject.toml` declares it `dynamic`,
+`src/fleet/__init__.py`. `pyproject.toml` declares it `dynamic`,
 so the built wheel reads the same literal that `--version` prints. To cut a
 release:
 

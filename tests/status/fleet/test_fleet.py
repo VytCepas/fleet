@@ -8,10 +8,10 @@ from pathlib import Path
 import pytest
 from conftest import add_memory, git_init, make_project
 
-from projects_orchestrator import runs
-from projects_orchestrator.checks import CheckResult
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.fleet import (
+from fleet import runs
+from fleet.checks import CheckResult
+from fleet.descriptor import load_descriptor
+from fleet.fleet import (
     cell_status,
     collect_snapshot,
     fleet_rows,
@@ -21,7 +21,7 @@ from projects_orchestrator.fleet import (
     render_table,
     snapshot_row,
 )
-from projects_orchestrator.registry import FleetConfig, discover
+from fleet.registry import FleetConfig, discover
 
 
 @pytest.fixture(autouse=True)
@@ -250,7 +250,7 @@ def test_snapshot_row_trend_dash_when_empty(fleet_dir: Path) -> None:
 
 def test_fleet_snapshots_reads_history_once(fleet_dir: Path, monkeypatch) -> None:
     # The history log is read once per fleet render, not once per project (no N+1).
-    import projects_orchestrator.fleet as fleet_mod
+    import fleet.fleet as fleet_mod
 
     make_project(fleet_dir, "alpha")
     make_project(fleet_dir, "beta")

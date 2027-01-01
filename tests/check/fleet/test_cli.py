@@ -16,10 +16,10 @@ from conftest import (
     make_project_v2,
 )
 
-import projects_orchestrator.__main__ as cli
-from projects_orchestrator import __version__
-from projects_orchestrator.__main__ import main
-from projects_orchestrator.adapters import cloud, forge
+import fleet.__main__ as cli
+from fleet import __version__
+from fleet.__main__ import main
+from fleet.adapters import cloud, forge
 
 
 @pytest.fixture(autouse=True)
@@ -681,8 +681,8 @@ def _died_supervised(fleet_dir: Path) -> None:
     """A project whose supervised process has already died since last seen."""
     import subprocess
 
-    from projects_orchestrator.descriptor import load_descriptor
-    from projects_orchestrator.supervisor import start as sup_start
+    from fleet.descriptor import load_descriptor
+    from fleet.supervisor import start as sup_start
 
     project = make_project(
         fleet_dir, "alpha", tooling={"lint": "true", "test": "true", "run": "sleep 0.05"}
@@ -708,7 +708,7 @@ def test_watch_retires_the_process_check_once_supervision_is_gone(fleet_dir: Pat
 def test_watch_leaves_a_declared_process_gate_alone(fleet_dir: Path) -> None:
     # `process` can be a user-declared tooling gate; the liveness probe must
     # neither overwrite nor retire that gate's cached result (PR #177 review).
-    from projects_orchestrator.cache import load_results
+    from fleet.cache import load_results
 
     make_project(fleet_dir, "alpha", tooling={"lint": "true", "process": "true"})
     main(["watch", "--root", str(fleet_dir), "--task", "process"])
@@ -735,7 +735,7 @@ def test_watch_changed_only_reuses_a_cached_pass(fleet_dir: Path, capsys) -> Non
 
 def test_serve_command_dispatches_to_server(fleet_dir: Path, monkeypatch) -> None:
     # serve() blocks, so verify wiring by capturing the call instead of running it.
-    import projects_orchestrator.__main__ as cli
+    import fleet.__main__ as cli
 
     captured = {}
     monkeypatch.setattr(
@@ -754,8 +754,8 @@ def test_project_checks_drops_head_when_worktree_changes_mid_run(
 ) -> None:
     # If the worktree changes while gates run (then reverts), the stamped HEAD
     # must be cleared so --changed-only can never reuse the result.
-    import projects_orchestrator.__main__ as cli
-    from projects_orchestrator.descriptor import load_descriptor
+    import fleet.__main__ as cli
+    from fleet.descriptor import load_descriptor
 
     descriptor = load_descriptor(make_project(fleet_dir, "alpha", tooling={"lint": "true"}))
     heads = iter(["a" * 40, "b" * 40])  # before-run != after-run
@@ -837,7 +837,7 @@ def test_deploy_apply_json_failure_still_exits_nonzero(
     # exact success-that-wasn't the text path guards against:
     #   deploy alpha --apply --json && notify "rolled back"
     def failed(command: str, cwd, timeout: float = 0.0):  # noqa: ARG001 — run_command's signature
-        from projects_orchestrator.runner import RunResult
+        from fleet.runner import RunResult
 
         return RunResult(command=command, returncode=1, stdout="", stderr="gh: boom", duration=0.0)
 
@@ -871,7 +871,7 @@ class _CLIDeploy:
     """
 
     def __init__(self, run_lists: list[str], dispatch_ok: bool = True) -> None:
-        from projects_orchestrator.runner import RunResult
+        from fleet.runner import RunResult
 
         self._RunResult = RunResult
         self._run_lists = run_lists
@@ -991,7 +991,7 @@ def _no_live_heal_agent(monkeypatch) -> None:
         message = "a CLI test reached the REAL heal agent — inject a fake"
         raise AssertionError(message)
 
-    monkeypatch.setattr("projects_orchestrator.heal._default_agent_run", _explode)
+    monkeypatch.setattr("fleet.heal._default_agent_run", _explode)
 
 
 def test_heal_requires_a_target(capsys) -> None:
@@ -1040,7 +1040,7 @@ def test_heal_json_reports_eventful_false_for_a_green_project(fleet_dir: Path, c
 
 
 def test_heal_single_project_exits_one_when_eventful(fleet_dir: Path, monkeypatch, capsys) -> None:
-    from projects_orchestrator.heal import AgentOutcome
+    from fleet.heal import AgentOutcome
 
     project = make_project(fleet_dir, "alpha", tooling={"lint": "test -f fixed.txt"})
     git_init(project)
@@ -1048,7 +1048,7 @@ def test_heal_single_project_exits_one_when_eventful(fleet_dir: Path, monkeypatc
     def useless_agent(_descriptor: object, _prompt: str) -> AgentOutcome:
         return AgentOutcome(ok=True, summary="looked, changed nothing")
 
-    monkeypatch.setattr("projects_orchestrator.heal._default_agent_run", useless_agent)
+    monkeypatch.setattr("fleet.heal._default_agent_run", useless_agent)
     # lint is red (no fixed.txt); the fake agent changes nothing, so re-verify
     # still fails -> VERIFY_FAILED -> an eventful pass -> exit 1.
     assert main(["heal", "alpha", "--root", str(fleet_dir)]) == 1
@@ -1125,7 +1125,7 @@ def test_audit_digest_does_not_persist_a_baseline_on_an_unresolved_fleet(
     `--webhook` publishes the false resolution, returning 2 only afterwards. A
     transient discovery failure would corrupt every later delta.
     """
-    from projects_orchestrator.digest import digest_path
+    from fleet.digest import digest_path
 
     make_project(fleet_dir, "alpha")
     assert main(["audit", "--root", str(fleet_dir), "--digest"]) == 1
@@ -1149,7 +1149,7 @@ def test_status_warns_when_watch_has_never_run(fleet_dir: Path, capsys) -> None:
 def test_status_is_quiet_when_watch_is_fresh(fleet_dir: Path, capsys) -> None:
     """Only a fault speaks. An advisory on every ordinary `status` is the noise
     that trains people to skim past the one that mattered."""
-    from projects_orchestrator import watchdog
+    from fleet import watchdog
 
     make_project(fleet_dir, "alpha")
     watchdog.record_pass(3600)
@@ -1160,7 +1160,7 @@ def test_status_is_quiet_when_watch_is_fresh(fleet_dir: Path, capsys) -> None:
 def test_a_watch_pass_records_its_own_heartbeat(fleet_dir: Path) -> None:
     """History only carries recordable results, so a pass that produced none
     left no trace and was indistinguishable from a pass that never happened."""
-    from projects_orchestrator import watchdog
+    from fleet import watchdog
 
     make_project(fleet_dir, "alpha", tooling={"lint": "true"})
     main(["watch", "--root", str(fleet_dir), "--interval", "3600"])

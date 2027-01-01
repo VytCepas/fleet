@@ -8,17 +8,17 @@ from pathlib import Path
 import pytest
 from conftest import add_memory, make_project
 
-from projects_orchestrator.__main__ import main
-from projects_orchestrator.controller import ControllerContext, Intent, dispatch
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.memory import (
+from fleet.__main__ import main
+from fleet.controller import ControllerContext, Intent, dispatch
+from fleet.descriptor import load_descriptor
+from fleet.memory import (
     _load_memory_dir,
     load_memory_sources,
     load_project_memory,
     memory_source_label,
     search_memory,
 )
-from projects_orchestrator.registry import FleetConfig, load_fleet_config
+from fleet.registry import FleetConfig, load_fleet_config
 
 _NOTE = """\
 ---
