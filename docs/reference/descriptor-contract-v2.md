@@ -177,7 +177,7 @@ which parses the real `.agents/`-layout v2 fixture through every reader — is t
 tripwire.
 
 **Registration seam (consumed).** project-init's `--json` output
-(#510) is no longer a tested-but-dead seam: `adapters/project_init.parse_scaffold_result`
+(#510) is no longer a tested-but-dead seam: `adapters/scaffolder.parse_scaffold_result`
 + the `register` command read it to register a freshly-scaffolded project
 into the fleet without a second config read. See
 [contract v1 §6](descriptor-contract-v1.md).

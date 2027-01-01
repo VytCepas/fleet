@@ -6,7 +6,7 @@ from pathlib import Path
 
 from conftest import add_capabilities, make_project
 
-from projects_orchestrator.capabilities import (
+from fleet.capabilities import (
     HOOK,
     MCP,
     SKILL,
@@ -14,7 +14,7 @@ from projects_orchestrator.capabilities import (
     load_capabilities,
     parse_capabilities,
 )
-from projects_orchestrator.descriptor import load_descriptor
+from fleet.descriptor import load_descriptor
 
 _REAL_FIXTURE = (
     Path(__file__).resolve().parents[3]

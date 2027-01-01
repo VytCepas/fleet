@@ -23,10 +23,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from projects_orchestrator.adapters.project_init import parse_scaffold_result
-from projects_orchestrator.capabilities import MCP, SKILL, parse_capabilities
-from projects_orchestrator.descriptor import STACK_TIERS, load_descriptor, parse_config
-from projects_orchestrator.drift import _load_manifest
+from fleet.adapters.scaffolder import parse_scaffold_result
+from fleet.capabilities import MCP, SKILL, parse_capabilities
+from fleet.descriptor import STACK_TIERS, load_descriptor, parse_config
+from fleet.drift import _load_manifest
 
 _FIXTURES = Path(__file__).resolve().parents[3] / "fixtures" / "deploy" / "scaffolder"
 _CONFIG_V1 = _FIXTURES / "config-v1.yaml"
@@ -304,7 +304,7 @@ def test_the_documented_scaffold_invocation_is_not_swallowed_as_a_path() -> None
     import shutil
     import subprocess
 
-    from projects_orchestrator.adapters.project_init import SCAFFOLD_JSON_COMMAND
+    from fleet.adapters.scaffolder import SCAFFOLD_JSON_COMMAND
 
     if shutil.which("project-init") is None:
         pytest.skip("project-init is not installed")

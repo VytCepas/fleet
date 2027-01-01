@@ -8,9 +8,9 @@ runtime, with nothing in this repo going red (#219).
 
 | Verb | Schema | Golden fixture | Top-level shape |
 |---|---|---|---|
-| `snapshot --json` | `snapshot.v1.schema.json` | `fixtures/check/json-seam/snapshot-v1.json` | **bare array** |
-| `events --json` | `events.v1.schema.json` | `fixtures/check/json-seam/events-v1.json` | **bare array** |
-| `audit --json --digest` | `audit-digest.v1.schema.json` | `fixtures/check/json-seam/audit-digest-v1.json` | **object** |
+| `snapshot --json` | `snapshot-v1.schema.json` | `fixtures/check/json-seam/snapshot-v1.json` | **bare array** |
+| `events --json` | `events-v1.schema.json` | `fixtures/check/json-seam/events-v1.json` | **bare array** |
+| `audit --json --digest` | `audit-digest-v1.schema.json` | `fixtures/check/json-seam/audit-digest-v1.json` | **object** |
 | `audit --json` | `audit-v1.schema.json` | `fixtures/check/json-seam/audit-v1.json` | **bare array** |
 | `watch --json` | `watch-v1.schema.json` | `fixtures/check/json-seam/watch-v1.json` | **object** |
 

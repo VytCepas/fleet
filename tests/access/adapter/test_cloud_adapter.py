@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 from conftest import make_project, make_project_v2
 
-from projects_orchestrator.adapters import cloud
-from projects_orchestrator.adapters.cloud import (
+from fleet.adapters import cloud
+from fleet.adapters.cloud import (
     CloudStatus,
     as_check_results,
     collect_cloud,
@@ -20,8 +20,8 @@ from projects_orchestrator.adapters.cloud import (
     probe_health,
     trigger_deploy,
 )
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.runner import RunResult
+from fleet.descriptor import load_descriptor
+from fleet.runner import RunResult
 
 
 def _with_deploy_workflow(project: Path, relpath: str = ".github/workflows/deploy.yml") -> Path:
@@ -361,7 +361,7 @@ def test_gitlab_child_looks_for_its_workflow_under_gitlab(fleet_dir: Path) -> No
 
 # --- Poll-until-settled: deploy --wait (#152, ADR-005 deferred loop) -----------
 
-from projects_orchestrator.adapters.cloud import (  # noqa: E402
+from fleet.adapters.cloud import (  # noqa: E402
     SETTLE_FAILED,
     SETTLE_SUCCEEDED,
     SETTLE_TIMED_OUT,

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from projects_orchestrator.audit import AuditFinding, AuditReport
-from projects_orchestrator.digest import (
+from fleet.audit import AuditFinding, AuditReport
+from fleet.digest import (
     AuditDigest,
     compute_digest,
     digest_path,

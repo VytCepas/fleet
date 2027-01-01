@@ -29,7 +29,7 @@ import pytest
 from conftest import add_memory, git_init, make_project, make_project_v2
 from jsonschema import Draft202012Validator
 
-from projects_orchestrator.__main__ import main
+from fleet.__main__ import main
 
 SCHEMA_DIR = Path(__file__).resolve().parents[3] / "schemas"
 FIXTURE_DIR = Path(__file__).resolve().parents[3] / "fixtures" / "check" / "json-seam"
@@ -37,9 +37,9 @@ FIXTURE_DIR = Path(__file__).resolve().parents[3] / "fixtures" / "check" / "json
 # verb -> (schema file, golden fixture). The three the consumer reads; nothing else
 # on the CLI is frozen, and this mapping is the list of what is.
 CONSUMED = {
-    "snapshot": ("snapshot.v1.schema.json", "snapshot-v1.json"),
-    "events": ("events.v1.schema.json", "events-v1.json"),
-    "audit-digest": ("audit-digest.v1.schema.json", "audit-digest-v1.json"),
+    "snapshot": ("snapshot-v1.schema.json", "snapshot-v1.json"),
+    "events": ("events-v1.schema.json", "events-v1.json"),
+    "audit-digest": ("audit-digest-v1.schema.json", "audit-digest-v1.json"),
     "audit": ("audit-v1.schema.json", "audit-v1.json"),
     "watch": ("watch-v1.schema.json", "watch-v1.json"),
 }
@@ -122,7 +122,7 @@ def test_the_golden_fixture_validates(schema_file: str, fixture_file: str) -> No
 
 def test_snapshot_output_validates(fleet_dir: Path, capsys) -> None:
     payload = _emit(["snapshot", "--root", str(_fleet(fleet_dir)), "--json"], capsys)
-    assert _validator("snapshot.v1.schema.json").validate(payload) is None
+    assert _validator("snapshot-v1.schema.json").validate(payload) is None
 
 
 def test_snapshot_output_validates_for_a_contract_v2_project(fleet_dir: Path, capsys) -> None:
@@ -135,7 +135,7 @@ def test_snapshot_output_validates_for_a_contract_v2_project(fleet_dir: Path, ca
         make_project_v2(fleet_dir, "v2proj", deploy_target="cloud-run", health_url="https://x/hz")
     )
     payload = _emit(["snapshot", "--root", str(fleet_dir), "--json"], capsys)
-    assert _validator("snapshot.v1.schema.json").validate(payload) is None
+    assert _validator("snapshot-v1.schema.json").validate(payload) is None
 
 
 def test_snapshot_output_validates_a_project_with_a_malformed_field(
@@ -150,12 +150,12 @@ def test_snapshot_output_validates_a_project_with_a_malformed_field(
 
 def test_events_output_validates(fleet_dir: Path, capsys) -> None:
     payload = _emit(["events", "--root", str(_fleet(fleet_dir)), "--json"], capsys)
-    assert _validator("events.v1.schema.json").validate(payload) is None
+    assert _validator("events-v1.schema.json").validate(payload) is None
 
 
 def test_audit_digest_output_validates(fleet_dir: Path, capsys) -> None:
     payload = _emit(["audit", "--root", str(_fleet(fleet_dir)), "--json", "--digest"], capsys)
-    assert _validator("audit-digest.v1.schema.json").validate(payload) is None
+    assert _validator("audit-digest-v1.schema.json").validate(payload) is None
 
 
 def test_audit_digest_output_carries_the_schema_version(fleet_dir: Path, capsys) -> None:
@@ -171,7 +171,7 @@ def test_snapshot_output_validates_a_governed_folder_that_is_no_git_repo(
     make_project(fleet_dir, "loose")
     payload = _emit(["snapshot", "--root", str(fleet_dir), "--json"], capsys)
     assert payload[0]["status"]["branch"] is None
-    assert _validator("snapshot.v1.schema.json").validate(payload) is None
+    assert _validator("snapshot-v1.schema.json").validate(payload) is None
 
 
 def test_audit_output_validates(fleet_dir: Path, capsys) -> None:
@@ -203,7 +203,7 @@ def test_an_unknown_level_is_refused(verb: str, path: tuple[Any, ...]) -> None:
 
 
 def _snapshot_is_valid(payload: Any) -> bool:
-    return _validator("snapshot.v1.schema.json").is_valid(payload)
+    return _validator("snapshot-v1.schema.json").is_valid(payload)
 
 
 def test_a_null_padded_array_is_refused(fleet_dir: Path, capsys) -> None:
@@ -256,13 +256,13 @@ def test_a_bad_enum_value_is_refused() -> None:
 def test_a_digest_missing_its_schema_version_is_refused() -> None:
     payload = copy.deepcopy(_fixture("audit-digest-v1.json"))
     del payload["schema_version"]
-    assert not _validator("audit-digest.v1.schema.json").is_valid(payload)
+    assert not _validator("audit-digest-v1.schema.json").is_valid(payload)
 
 
 def test_a_digest_declaring_another_version_is_refused() -> None:
     payload = copy.deepcopy(_fixture("audit-digest-v1.json"))
     payload["schema_version"] = 2
-    assert not _validator("audit-digest.v1.schema.json").is_valid(payload)
+    assert not _validator("audit-digest-v1.schema.json").is_valid(payload)
 
 
 # --- And the one thing that must NOT be refused ---

@@ -9,11 +9,11 @@ from pathlib import Path
 import pytest
 from conftest import git_init, make_project, make_project_v2
 
-from projects_orchestrator.__main__ import main
-from projects_orchestrator.controller import ControllerContext, Intent, dispatch
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.drift import _load_accepted, compute_drift, hook_health
-from projects_orchestrator.registry import FleetConfig
+from fleet.__main__ import main
+from fleet.controller import ControllerContext, Intent, dispatch
+from fleet.descriptor import load_descriptor
+from fleet.drift import _load_accepted, compute_drift, hook_health
+from fleet.registry import FleetConfig
 
 CONFIG_WITH_MANIFEST = """\
 project:
@@ -71,7 +71,7 @@ def test_drift_summary_clean_is_none(fleet_dir: Path) -> None:
 def test_drift_reports_unhashable_tracked_file_as_modified(fleet_dir: Path, monkeypatch) -> None:
     # A tracked file that exists but cannot be hashed (too large / unreadable)
     # must not be silently reported as clean — it cannot match its recorded SHA.
-    import projects_orchestrator.drift as drift_mod
+    import fleet.drift as drift_mod
 
     descriptor = _project_with_manifest(fleet_dir)
     monkeypatch.setattr(drift_mod, "_sha256", lambda _path: None)

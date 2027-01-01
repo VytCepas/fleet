@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from projects_orchestrator import __version__
+from fleet import __version__
 
 _ROOT = Path(__file__).resolve().parents[3]
 _PYPROJECT = _ROOT / "pyproject.toml"
@@ -36,7 +36,7 @@ def test_pyproject_carries_no_version_literal() -> None:
 
 def test_hatch_reads_the_version_from_the_package() -> None:
     path = _pyproject()["tool"]["hatch"]["version"]["path"]
-    assert (_ROOT / path).resolve() == (_ROOT / "src/projects_orchestrator/__init__.py").resolve()
+    assert (_ROOT / path).resolve() == (_ROOT / "src/fleet/__init__.py").resolve()
 
 
 def _released(changelog: str) -> list[str]:

@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from projects_orchestrator.cost import RunCost
-from projects_orchestrator.procs import proc_start_ticks
-from projects_orchestrator.runs import (
+from fleet.cost import RunCost
+from fleet.processes import proc_start_ticks
+from fleet.runs import (
     ABANDONED,
     DEFAULT_BUDGET_USD,
     FAILED,
@@ -295,14 +295,14 @@ def test_a_negative_pid_is_not_alive() -> None:
     # On POSIX these are BROADCAST selectors, not process ids: kill(-1, 0)
     # addresses every process the caller may signal and returns cleanly, so a
     # corrupt record claiming pid -1 would read as a live, healthy run forever.
-    from projects_orchestrator.procs import pid_alive
+    from fleet.processes import pid_alive
 
     assert pid_alive(-1) is False
 
 
 def test_pid_zero_is_not_alive() -> None:
     # 0 means "my whole process group" — no better than -1.
-    from projects_orchestrator.procs import pid_alive
+    from fleet.processes import pid_alive
 
     assert pid_alive(0) is False
 

@@ -14,9 +14,9 @@ from pathlib import Path
 import pytest
 from conftest import git_init, make_project
 
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.registry import FleetConfig
-from projects_orchestrator.server import (
+from fleet.descriptor import load_descriptor
+from fleet.registry import FleetConfig
+from fleet.server import (
     ActionTracker,
     _action_for_path,
     host_header_is_loopback,
@@ -145,7 +145,7 @@ def _no_live_heal_agent(monkeypatch) -> None:
         message = "a server test reached the REAL heal agent — inject a fake"
         raise AssertionError(message)
 
-    monkeypatch.setattr("projects_orchestrator.heal._default_agent_run", _explode)
+    monkeypatch.setattr("fleet.heal._default_agent_run", _explode)
 
 
 @pytest.mark.parametrize(
@@ -245,7 +245,7 @@ def test_run_heal_is_a_noop_on_a_green_project(fleet_dir: Path) -> None:
 
 
 def test_run_heal_dispatches_agent_on_a_red_gate(fleet_dir: Path, monkeypatch) -> None:
-    from projects_orchestrator.heal import AgentOutcome
+    from fleet.heal import AgentOutcome
 
     project = make_project(fleet_dir, "alpha", tooling={"lint": "test -f fixed.txt"})
     git_init(project)
@@ -254,7 +254,7 @@ def test_run_heal_dispatches_agent_on_a_red_gate(fleet_dir: Path, monkeypatch) -
     def useless_agent(_descriptor: object, _prompt: str) -> AgentOutcome:
         return AgentOutcome(ok=True, summary="changed nothing")
 
-    monkeypatch.setattr("projects_orchestrator.heal._default_agent_run", useless_agent)
+    monkeypatch.setattr("fleet.heal._default_agent_run", useless_agent)
     # lint is red; the fake agent fixes nothing -> heal reports verify_failed.
     assert "verify_failed" in run_heal(descriptor, None)
 

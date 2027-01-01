@@ -6,8 +6,8 @@ from pathlib import Path
 
 from conftest import make_project, make_project_v2
 
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.doctor import Finding, diagnose
+from fleet.descriptor import load_descriptor
+from fleet.doctor import Finding, diagnose
 
 
 def _report(fleet_dir: Path, name: str = "alpha"):

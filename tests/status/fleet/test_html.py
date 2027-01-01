@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from conftest import git_init, make_project
 
-from projects_orchestrator.__main__ import main
-from projects_orchestrator.fleet import COLUMNS
-from projects_orchestrator.html import render_html
+from fleet.__main__ import main
+from fleet.fleet import COLUMNS
+from fleet.html import render_html
 
 
 @pytest.fixture(autouse=True)

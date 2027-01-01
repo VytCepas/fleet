@@ -33,9 +33,9 @@ hypothesis = pytest.importorskip("hypothesis", reason="property tests run under 
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from projects_orchestrator import persist, watchdog
-from projects_orchestrator.descriptor import parse_scaffold_version
-from projects_orchestrator.upgrade import OK, OUTDATED, UNKNOWN, plan_status
+from fleet import persist, watchdog
+from fleet.descriptor import parse_scaffold_version
+from fleet.upgrade import OK, OUTDATED, UNKNOWN, plan_status
 
 _VERSION_PART = st.integers(min_value=0, max_value=9999)
 
@@ -166,7 +166,7 @@ def test_a_cache_reads_as_future_exactly_when_the_version_says_so(
     """
     import tempfile
 
-    from projects_orchestrator import cache
+    from fleet import cache
 
     if version is not None:
         document = {**document, cache._VERSION_KEY: version}

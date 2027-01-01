@@ -6,9 +6,9 @@ from pathlib import Path
 
 from conftest import add_memory, make_project
 
-from projects_orchestrator.checks import CheckResult
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.hardening import checklist, render_text
+from fleet.checks import CheckResult
+from fleet.descriptor import load_descriptor
+from fleet.hardening import checklist, render_text
 
 
 def _descriptor(project: Path):

@@ -7,7 +7,7 @@ reaches — an MCP server, a hook, a tool nobody foresaw — can find them.
 
 from __future__ import annotations
 
-from projects_orchestrator.sandbox import agent_env as _agent_env
+from fleet.sandbox import agent_env as _agent_env
 
 _HOME = "/sandbox/home"
 

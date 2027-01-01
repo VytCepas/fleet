@@ -20,7 +20,9 @@ import pytest
 
 _REPO = Path(__file__).resolve().parents[3]
 _SCRIPT = _REPO / ".agents" / "scripts" / "install_tool.py"
-_PKG = "projects_orchestrator"
+_PKG = "fleet"
+# The wheel keeps its distribution name, so its metadata folder is not named after the package.
+_DIST = "projects_orchestrator-0.0.0.dist-info"
 _TOOL = "projects-orchestrator"
 _REAL_UV = shutil.which("uv")  # read before any test puts the fake first on PATH
 
@@ -61,16 +63,16 @@ EOF
     site="$("$env/bin/python" -I -B -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
     scripts="$env/bin"
   fi
-  cp -R "$4/src/projects_orchestrator" "$site/"
-  [ -z "${FAKE_UV_CORRUPT:-}" ] || printf '# stale\\n' >> "$site/projects_orchestrator/cli.py"
+  cp -R "$4/src/fleet" "$site/"
+  [ -z "${FAKE_UV_CORRUPT:-}" ] || printf '# stale\\n' >> "$site/fleet/cli.py"
   dist="$site/projects_orchestrator-0.0.0.dist-info"; mkdir -p "$dist"
   printf '%s\\n' 'Metadata-Version: 2.4' 'Name: projects-orchestrator' 'Version: 0.0.0' \\
     'Requires-Python: >=3.11' 'Requires-Dist: pyyaml>=6.0' 'Provides-Extra: tui' \\
     "Requires-Dist: textual>=0.86; extra == 'tui'" > "$dist/METADATA"
-  printf '%s\\n' '[console_scripts]' 'projects-orchestrator = projects_orchestrator.cli:main' \\
+  printf '%s\\n' '[console_scripts]' 'projects-orchestrator = fleet.cli:main' \\
     > "$dist/entry_points.txt"
   # uv's RECORD: each installed file relative to site-packages, the script outside it.
-  (cd "$site" && find projects_orchestrator "${dist##*/}" -type f) | sed 's/$/,,/' > "$dist/RECORD"
+  (cd "$site" && find fleet "${dist##*/}" -type f) | sed 's/$/,,/' > "$dist/RECORD"
   printf '../../../bin/projects-orchestrator,,\\n' >> "$dist/RECORD"
   printf '#!/bin/sh\\n' > "$scripts/projects-orchestrator"; chmod +x "$scripts/projects-orchestrator"
   ln -sf "$scripts/projects-orchestrator" "$UV_TOOL_BIN_DIR/projects-orchestrator"
@@ -93,10 +95,10 @@ dependencies = ["pyyaml>=6.0"]
 tui = ["textual>=0.86"]
 
 [project.scripts]
-projects-orchestrator = "projects_orchestrator.cli:main"
+projects-orchestrator = "fleet.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/projects_orchestrator"]
+packages = ["src/fleet"]
 """
 
 
@@ -646,7 +648,7 @@ def test_install_ignored_file_check_reads_the_packaged_paths_from_pyproject(box:
     (box.repo / "assets").mkdir()
     (box.repo / "assets" / "extra.local").write_text("unreviewed\n")
     assert _script(box).returncode == 0  # not packaged, so no reason to refuse
-    forced = '[tool.hatch.build.targets.wheel.force-include]\n"assets" = "projects_orchestrator/assets"\n'
+    forced = '[tool.hatch.build.targets.wheel.force-include]\n"assets" = "fleet/assets"\n'
     _change_pyproject(
         box, "[tool.hatch.build.targets.wheel]\n", forced + "\n[tool.hatch.build.targets.wheel]\n"
     )
@@ -857,7 +859,7 @@ def test_install_check_names_what_the_installed_record_owns(box: Box) -> None:
     (site / "retired_pkg").mkdir()
     (site / "retired_pkg" / "old.py").write_text("stale\n")
     (site / "retired.py").write_text("stale\n")
-    record = site / f"{_PKG}-0.0.0.dist-info" / "RECORD"
+    record = site / _DIST / "RECORD"
     record.write_text(record.read_text() + "retired_pkg/old.py,,\nretired.py,,\n")
     assert _items(_script(box, "--check").stderr) == [
         "not in tree: retired.py",
@@ -867,13 +869,12 @@ def test_install_check_names_what_the_installed_record_owns(box: Box) -> None:
 
 def test_install_check_names_an_install_without_a_record(box: Box) -> None:
     _install_faithfully(box)
-    (box.site.parent / f"{_PKG}-0.0.0.dist-info" / "RECORD").unlink()
+    (box.site.parent / _DIST / "RECORD").unlink()
     assert _items(_script(box, "--check").stderr) == [
-        f"record: {_PKG}-0.0.0.dist-info has no RECORD, so what it installed is unknown"
+        f"record: {_DIST} has no RECORD, so what it installed is unknown"
     ]
 
 
-_DIST = f"{_PKG}-0.0.0.dist-info"
 _UNCOMPARED = ", so the installed metadata is not compared"
 
 
@@ -1024,12 +1025,12 @@ def test_install_check_reports_a_dependency_only_heads_pyproject_has(box: Box) -
 
 def test_install_check_reports_a_console_script_head_changed(box: Box) -> None:
     _install_faithfully(box)
-    _change_pyproject(box, '"projects_orchestrator.cli:main"', '"projects_orchestrator.cli:run"')
+    _change_pyproject(box, '"fleet.cli:main"', '"fleet.cli:run"')
     assert _items(_script(box, "--check").stderr) == [
         "metadata: console script projects-orchestrator ="
-        " projects_orchestrator.cli:run is in pyproject, not installed",
+        " fleet.cli:run is in pyproject, not installed",
         "metadata: console script projects-orchestrator ="
-        " projects_orchestrator.cli:main is installed, not in pyproject",
+        " fleet.cli:main is installed, not in pyproject",
     ]
 
 
@@ -1045,7 +1046,7 @@ def _dynamic_version(box: Box) -> None:
     # This repo's own layout: hatch reads the version out of the package's __init__.py.
     path = box.repo / "pyproject.toml"
     text = path.read_text().replace('version = "0.0.0"\n', 'dynamic = ["version"]\n')
-    hatch = '[tool.hatch.version]\npath = "src/projects_orchestrator/__init__.py"\n\n'
+    hatch = '[tool.hatch.version]\npath = "src/fleet/__init__.py"\n\n'
     path.write_text(text.replace("[tool.hatch.build", hatch + "[tool.hatch.build"))
     _commit(box.repo, "dynamic version")
 

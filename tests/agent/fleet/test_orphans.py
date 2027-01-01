@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 from conftest import make_project, make_project_v2
 
-from projects_orchestrator import orphans
-from projects_orchestrator.adapters.gcp import GcpResource
-from projects_orchestrator.registry import FleetConfig, discover
+from fleet import orphans
+from fleet.adapters.gcp import GcpResource
+from fleet.registry import FleetConfig, discover
 
 
 def _fleet(fleet_dir: Path):
@@ -100,7 +100,7 @@ def test_cli_orphans_without_a_scope_refuses_and_does_not_claim_zero(
     # THE P1 guard: an unscoped scan covers only the configured project. It must
     # NOT run and declare a clean estate — it refuses (exit 2), and never calls the
     # scan at all.
-    from projects_orchestrator.__main__ import gcp, main
+    from fleet.__main__ import gcp, main
 
     make_project(fleet_dir, "alpha")
     scanned: list[int] = []
@@ -116,7 +116,7 @@ def test_cli_orphans_unknown_exits_nonzero_and_does_not_claim_zero(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:
     # THE guard, end to end: a scan that could not run must NOT print "no orphans".
-    from projects_orchestrator.__main__ import gcp, main
+    from fleet.__main__ import gcp, main
 
     make_project(fleet_dir, "alpha")
     monkeypatch.setattr(gcp, "search_resources", lambda *_a, **_k: None)
@@ -129,7 +129,7 @@ def test_cli_orphans_unknown_exits_nonzero_and_does_not_claim_zero(
 def test_cli_orphans_lists_unaccounted_resources(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:
-    from projects_orchestrator.__main__ import gcp, main
+    from fleet.__main__ import gcp, main
 
     make_project(fleet_dir, "alpha")
     monkeypatch.setattr(
@@ -144,7 +144,7 @@ def test_cli_orphans_lists_unaccounted_resources(
 def test_cli_orphans_clean_estate_says_so(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch, capsys
 ) -> None:
-    from projects_orchestrator.__main__ import gcp, main
+    from fleet.__main__ import gcp, main
 
     make_project(fleet_dir, "alpha")
     monkeypatch.setattr(gcp, "search_resources", lambda *_a, **_k: [_resource("alpha")])
@@ -155,7 +155,7 @@ def test_cli_orphans_clean_estate_says_so(
 def test_cli_orphans_json(fleet_dir: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
     import json
 
-    from projects_orchestrator.__main__ import gcp, main
+    from fleet.__main__ import gcp, main
 
     make_project(fleet_dir, "alpha")
     monkeypatch.setattr(gcp, "search_resources", lambda *_a, **_k: [_resource("stray")])

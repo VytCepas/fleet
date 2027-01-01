@@ -15,11 +15,11 @@ from pathlib import Path
 import pytest
 from conftest import git_init, make_project
 
-import projects_orchestrator.__main__ as cli
-from projects_orchestrator.__main__ import EXIT_INTERNAL_ERROR, VERBOSE_ENV, main
-from projects_orchestrator.adapters.generic import infer_descriptor
-from projects_orchestrator.descriptor import load_descriptor, parse_scaffold_version
-from projects_orchestrator.upgrade import build_row, unknown_reason
+import fleet.__main__ as cli
+from fleet.__main__ import EXIT_INTERNAL_ERROR, VERBOSE_ENV, main
+from fleet.adapters.generic import infer_descriptor
+from fleet.descriptor import load_descriptor, parse_scaffold_version
+from fleet.upgrade import build_row, unknown_reason
 
 _TESTS = Path(__file__).resolve().parent
 MARKER = "expected:"
@@ -41,7 +41,7 @@ def _src(start: Path = _TESTS) -> Path:
         text=True,
         check=True,
     ).stdout.strip()
-    return Path(top) / "src" / "projects_orchestrator"
+    return Path(top) / "src" / "fleet"
 
 
 def test_the_audit_follows_git_rather_than_its_own_depth(tmp_path: Path) -> None:
@@ -51,10 +51,10 @@ def test_the_audit_follows_git_rather_than_its_own_depth(tmp_path: Path) -> None
     reason ``__file__.parent.parent`` was the wrong root (#295).
     """
     git_init(tmp_path)
-    (tmp_path / "src" / "projects_orchestrator").mkdir(parents=True)
+    (tmp_path / "src" / "fleet").mkdir(parents=True)
     nested = tmp_path / "mutants" / "tests"
     nested.mkdir(parents=True)
-    assert _src(nested).resolve() == (tmp_path / "src" / "projects_orchestrator").resolve()
+    assert _src(nested).resolve() == (tmp_path / "src" / "fleet").resolve()
 
 
 @pytest.fixture(autouse=True)
@@ -334,7 +334,7 @@ def test_a_degraded_cell_names_its_cause_only_when_asked(
     loud = capsys.readouterr()
     assert "debug:" not in quiet.err
     assert loud.out == quiet.out, "the trail must never change what the command prints"
-    assert "debug: projects_orchestrator.drift: cannot read the scaffold manifest" in loud.err
+    assert "debug: fleet.drift: cannot read the scaffold manifest" in loud.err
     assert "FileNotFoundError" in loud.err
 
 
@@ -377,7 +377,7 @@ def test_a_host_root_logger_at_debug_neither_leaks_nor_doubles_the_trail(
     finally:
         root.removeHandler(collect)
         root.setLevel(saved_level)
-    ours = [r for r in collect.records if r.name.startswith("projects_orchestrator")]
+    ours = [r for r in collect.records if r.name.startswith("fleet")]
     assert (ours, "debug:" in quiet, "debug:" in loud) == ([], False, True)
 
 
@@ -385,7 +385,7 @@ def test_a_handler_the_host_attached_to_the_package_logger_is_set_aside(
     fleet_dir: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     fleet = _plain_repo_fleet(fleet_dir)
-    logger, collect = logging.getLogger("projects_orchestrator"), _Collect()
+    logger, collect = logging.getLogger("fleet"), _Collect()
     saved_level = logger.level
     logger.addHandler(collect)
     logger.setLevel(logging.DEBUG)
@@ -406,7 +406,7 @@ def test_a_handler_the_host_attached_to_a_module_logger_is_set_aside_too(
     # A module logger's handlers run BEFORE the record reaches the package
     # logger, so isolating only the package would still leak (Codex on #269).
     fleet = _plain_repo_fleet(fleet_dir)
-    drift_log, collect = logging.getLogger("projects_orchestrator.drift"), _Collect()
+    drift_log, collect = logging.getLogger("fleet.drift"), _Collect()
     before = (drift_log.level, drift_log.propagate)
     drift_log.addHandler(collect)
     drift_log.setLevel(logging.WARNING)
@@ -422,7 +422,7 @@ def test_a_handler_the_host_attached_to_a_module_logger_is_set_aside_too(
     loud = capsys.readouterr().err
     # The host's WARNING level and propagate=False must not hide drift's trail
     # from --verbose either: during the run the package owns the whole tree.
-    assert "debug: projects_orchestrator.drift:" in loud
+    assert "debug: fleet.drift:" in loud
     assert (collect.records, after) == ([], (True, logging.WARNING, False))
 
 
@@ -431,7 +431,7 @@ def test_main_hands_the_package_logger_back_as_it_found_it(
 ) -> None:
     # A state main() would never set itself, so a missing restore cannot pass by
     # coincidence with whatever an earlier test left behind.
-    logger = logging.getLogger("projects_orchestrator")
+    logger = logging.getLogger("fleet")
     monkeypatch.setattr(logger, "level", logging.INFO)
     monkeypatch.setattr(logger, "propagate", True)
     main(["snapshot", "--fleet", str(_plain_repo_fleet(fleet_dir)), "--verbose"])

@@ -13,12 +13,12 @@ from pathlib import Path
 import pytest
 from conftest import make_project
 
-from projects_orchestrator.adapters.status_url import (
+from fleet.adapters.status_url import (
     normalise_status,
     probe_status_url,
     status_check_results,
 )
-from projects_orchestrator.descriptor import CiConfig, load_descriptor
+from fleet.descriptor import CiConfig, load_descriptor
 
 
 def _descriptor(fleet_dir: Path, status_url: str = "http://ci.example/api", status_field: str = ""):

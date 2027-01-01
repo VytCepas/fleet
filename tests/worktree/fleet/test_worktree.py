@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from conftest import git_init, make_project
 
-from projects_orchestrator.worktree import (
+from fleet.worktree import (
     create,
     prune_expired,
     remove,

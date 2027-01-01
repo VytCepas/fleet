@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 from conftest import git_init, make_project
 
-from projects_orchestrator.checks import CheckResult
-from projects_orchestrator.cost import RunCost
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.heal import (
+from fleet.checks import CheckResult
+from fleet.cost import RunCost
+from fleet.descriptor import load_descriptor
+from fleet.heal import (
     AGENT_FAILED,
     BRANCH_FAILED,
     FIXED,
@@ -38,7 +38,7 @@ from projects_orchestrator.heal import (
     render_fleet_heal_report,
     render_heal_result,
 )
-from projects_orchestrator.runner import RunResult
+from fleet.runner import RunResult
 
 
 @pytest.fixture(autouse=True)
@@ -70,7 +70,7 @@ def _no_live_agent(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPat
         message = "a test reached the REAL coding agent — inject agent_run instead"
         raise AssertionError(message)
 
-    monkeypatch.setattr("projects_orchestrator.heal._default_agent_run", _explode)
+    monkeypatch.setattr("fleet.heal._default_agent_run", _explode)
 
 
 def _no_agent(_descriptor: object, _prompt: str) -> AgentOutcome:
@@ -507,7 +507,7 @@ def test_two_failed_heals_keep_two_separate_pieces_of_evidence(fleet_dir: Path) 
 def test_a_deploy_command_is_never_in_the_agents_allowed_tools(fleet_dir: Path) -> None:
     # Even if a future HEALABLE_TASKS included "deploy", the scoped-Bash builder
     # must refuse it — an agent must never be handed a production deploy.
-    from projects_orchestrator import heal as heal_mod
+    from fleet import heal as heal_mod
 
     project = make_project(
         fleet_dir,
@@ -523,7 +523,7 @@ def test_a_deploy_command_is_never_in_the_agents_allowed_tools(fleet_dir: Path) 
 def test_forbidden_tasks_are_refused_even_if_added_to_healable(fleet_dir: Path) -> None:
     # Guards the guard: if someone widens HEALABLE_TASKS to include a data-plane
     # task, _FORBIDDEN_AGENT_TASKS still keeps it out of the agent's shell.
-    from projects_orchestrator import heal as heal_mod
+    from fleet import heal as heal_mod
 
     monkeypatched = (*heal_mod.HEALABLE_TASKS, "deploy")
     project = make_project(fleet_dir, "alpha", tooling={"deploy": "flyctl deploy --now"})
@@ -542,7 +542,7 @@ def test_the_agent_launches_with_a_scrubbed_environment(
 ) -> None:
     # The real launch path: assert the env handed to subprocess.run carries no
     # cloud credential, whatever is in the parent environment.
-    from projects_orchestrator import heal as heal_mod
+    from fleet import heal as heal_mod
 
     monkeypatch.setenv("GOOGLE_APPLICATION_CREDENTIALS", "/home/me/key.json")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "wJalr")
@@ -574,7 +574,7 @@ def test_the_heal_agent_carries_model_effort_and_fallback(
 ) -> None:
     # #324: the heal launch gets a fresh HOME, so no user model setting applies —
     # the argv must say which tier and effort to run.
-    from projects_orchestrator import heal as heal_mod
+    from fleet import heal as heal_mod
 
     descriptor = load_descriptor(make_project(fleet_dir, "alpha", tooling={"lint": "true"}))
     captured: list[list[str]] = []
@@ -600,8 +600,8 @@ def test_the_heal_agent_carries_model_effort_and_fallback(
 def test_the_heal_agent_reads_the_table_not_a_literal(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from projects_orchestrator import heal as heal_mod
-    from projects_orchestrator import models
+    from fleet import heal as heal_mod
+    from fleet import models
 
     table = {**models.DEFAULT_TABLE, models.HEAL: models.ModelChoice("haiku", "low", "opus")}
     monkeypatch.setattr(models, "_active", table)

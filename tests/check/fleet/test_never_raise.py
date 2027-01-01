@@ -21,13 +21,13 @@ from typing import Any
 import pytest
 from conftest import make_project
 
-from projects_orchestrator.adapters.cloud import collect_cloud
-from projects_orchestrator.adapters.github import collect_github
-from projects_orchestrator.adapters.gitlab import collect_gitlab
-from projects_orchestrator.checks import collect_checks
-from projects_orchestrator.descriptor import ProjectDescriptor, load_descriptor
-from projects_orchestrator.fleet import collect_snapshot
-from projects_orchestrator.status import collect_status
+from fleet.adapters.cloud import collect_cloud
+from fleet.adapters.github import collect_github
+from fleet.adapters.gitlab import collect_gitlab
+from fleet.checks import collect_checks
+from fleet.descriptor import ProjectDescriptor, load_descriptor
+from fleet.fleet import collect_snapshot
+from fleet.status import collect_status
 
 #: Every collector that takes a descriptor and answers about one project.
 #: A new one added without a guard fails here rather than in the field.

@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from projects_orchestrator import testfleet
-from projects_orchestrator.__main__ import main
-from projects_orchestrator.testfleet import parse_summary
+from fleet import suite_run
+from fleet.__main__ import main
+from fleet.suite_run import parse_summary
 from tests.conftest import git_init, make_project
 
 #: The registry id, spelled out: importing the module's own constant would let a
@@ -169,7 +169,7 @@ def test_a_hung_recipe_listing_is_red_not_skipped(
     hang.write_text("#!/bin/sh\nexec sleep 30\n", encoding="utf-8")
     hang.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
-    monkeypatch.setattr(testfleet, "_RECIPE_TIMEOUT", 1.0)
+    monkeypatch.setattr(suite_run, "_RECIPE_TIMEOUT", 1.0)
     rc, out = _run(fleet_dir, capsys=capsys)
     assert rc == 1, out
     assert _rows(out)["alpha"] == ["?", "?", "-", "fail"], out

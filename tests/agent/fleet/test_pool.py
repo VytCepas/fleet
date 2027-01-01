@@ -8,10 +8,10 @@ from pathlib import Path
 import pytest
 from conftest import git_init, make_project
 
-from projects_orchestrator.__main__ import main
-from projects_orchestrator.fleet import fleet_rows, fleet_snapshots
-from projects_orchestrator.pool import default_jobs, map_ordered
-from projects_orchestrator.registry import FleetConfig, discover
+from fleet.__main__ import main
+from fleet.fleet import fleet_rows, fleet_snapshots
+from fleet.pool import default_jobs, map_ordered
+from fleet.registry import FleetConfig, discover
 
 
 def test_default_jobs_is_at_least_one() -> None:

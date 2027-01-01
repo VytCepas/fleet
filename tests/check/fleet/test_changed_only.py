@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 from conftest import git_init, make_project
 
-from projects_orchestrator.__main__ import main
-from projects_orchestrator.cache import load_results, save_results
-from projects_orchestrator.checks import CheckResult
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.status import clean_worktree_head
+from fleet.__main__ import main
+from fleet.cache import load_results, save_results
+from fleet.checks import CheckResult
+from fleet.descriptor import load_descriptor
+from fleet.status import clean_worktree_head
 
 
 @pytest.fixture(autouse=True)

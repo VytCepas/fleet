@@ -12,11 +12,11 @@ from pathlib import Path
 import pytest
 from conftest import make_project
 
-from projects_orchestrator.__main__ import main
-from projects_orchestrator.host import HOST_UNKNOWN, host_health
-from projects_orchestrator.html import render_html
-from projects_orchestrator.registry import FleetConfig, load_fleet_config
-from projects_orchestrator.server import snapshot_payload
+from fleet.__main__ import main
+from fleet.host import HOST_UNKNOWN, host_health
+from fleet.html import render_html
+from fleet.registry import FleetConfig, load_fleet_config
+from fleet.server import snapshot_payload
 
 
 def _reporter(tmp_path: Path, script: str) -> str:
@@ -73,7 +73,7 @@ def test_a_tilde_in_the_program_path_is_expanded(
 def test_only_a_bounded_amount_of_output_is_held(monkeypatch: pytest.MonkeyPatch) -> None:
     # With the cap at 10 bytes, only the first 10 characters of a longer line
     # can reach the tile: the rest was never read (Codex on #290).
-    monkeypatch.setattr("projects_orchestrator.host._MAX_OUTPUT_BYTES", 10)
+    monkeypatch.setattr("fleet.host._MAX_OUTPUT_BYTES", 10)
     assert host_health("echo " + "x" * 100) == "host: " + "x" * 10
 
 

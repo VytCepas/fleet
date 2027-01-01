@@ -13,8 +13,8 @@ import json
 
 import pytest
 
-from projects_orchestrator.adapters import gcp
-from projects_orchestrator.runner import RunResult
+from fleet.adapters import gcp
+from fleet.runner import RunResult
 
 _MUTATING_TOKENS = ("deploy", "delete", "create", "update", "remove", "set-iam", "add-iam")
 

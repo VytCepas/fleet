@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from projects_orchestrator import seams
+from fleet import seams
 
 _REGISTER = (
     "# seams\n"

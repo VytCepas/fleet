@@ -10,12 +10,12 @@ from pathlib import Path
 import pytest
 from conftest import CONFIG_TEMPLATE, make_project
 
-from projects_orchestrator.__main__ import main
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.fleet import fleet_rows, fleet_snapshots
-from projects_orchestrator.procs import proc_start_ticks
-from projects_orchestrator.registry import FleetConfig, discover
-from projects_orchestrator.supervisor import liveness_check, logs, running_state, start, stop
+from fleet.__main__ import main
+from fleet.descriptor import load_descriptor
+from fleet.fleet import fleet_rows, fleet_snapshots
+from fleet.processes import proc_start_ticks
+from fleet.registry import FleetConfig, discover
+from fleet.supervisor import liveness_check, logs, running_state, start, stop
 
 
 @pytest.fixture(autouse=True)
@@ -132,7 +132,7 @@ def test_running_state_detects_pid_reuse(fleet_dir: Path) -> None:
     import json
     import signal
 
-    from projects_orchestrator.supervisor import _state_file
+    from fleet.supervisor import _state_file
 
     descriptor = _runnable(fleet_dir, command="sleep 30")
     start(descriptor)
@@ -222,7 +222,7 @@ def test_cli_unknown_project_exits_2(fleet_dir: Path) -> None:
 
 
 def test_mem_available_bytes_parses_meminfo(tmp_path: Path) -> None:
-    from projects_orchestrator.supervisor import _mem_available_bytes
+    from fleet.supervisor import _mem_available_bytes
 
     meminfo = tmp_path / "meminfo"
     meminfo.write_text("MemTotal: 100 kB\nMemAvailable: 2048 kB\n", encoding="utf-8")
@@ -230,20 +230,20 @@ def test_mem_available_bytes_parses_meminfo(tmp_path: Path) -> None:
 
 
 def test_mem_available_bytes_off_linux_is_none(tmp_path: Path) -> None:
-    from projects_orchestrator.supervisor import _mem_available_bytes
+    from fleet.supervisor import _mem_available_bytes
 
     assert _mem_available_bytes(tmp_path / "absent") is None
 
 
 def test_start_refuses_below_memory_floor(fleet_dir: Path, monkeypatch) -> None:
-    import projects_orchestrator.supervisor as sup
+    import fleet.supervisor as sup
 
     monkeypatch.setattr(sup, "_mem_available_bytes", lambda: 1)
     assert "refusing to start" in start(_runnable(fleet_dir))
 
 
 def test_start_below_floor_spawns_nothing(fleet_dir: Path, monkeypatch) -> None:
-    import projects_orchestrator.supervisor as sup
+    import fleet.supervisor as sup
 
     monkeypatch.setattr(sup, "_mem_available_bytes", lambda: 1)
     descriptor = _runnable(fleet_dir)
@@ -252,7 +252,7 @@ def test_start_below_floor_spawns_nothing(fleet_dir: Path, monkeypatch) -> None:
 
 
 def test_start_proceeds_when_memory_unknown(fleet_dir: Path, monkeypatch) -> None:
-    import projects_orchestrator.supervisor as sup
+    import fleet.supervisor as sup
 
     monkeypatch.setattr(sup, "_mem_available_bytes", lambda: None)
     descriptor = _runnable(fleet_dir)
@@ -263,7 +263,7 @@ def test_start_proceeds_when_memory_unknown(fleet_dir: Path, monkeypatch) -> Non
 
 
 def test_cli_start_refused_exits_1(fleet_dir: Path, monkeypatch) -> None:
-    import projects_orchestrator.supervisor as sup
+    import fleet.supervisor as sup
 
     monkeypatch.setattr(sup, "_mem_available_bytes", lambda: 1)
     make_project(fleet_dir, "alpha", tooling={"run": "sleep 30"})
@@ -273,7 +273,7 @@ def test_cli_start_refused_exits_1(fleet_dir: Path, monkeypatch) -> None:
 def test_start_reports_failure_when_it_cannot_record_state(
     fleet_dir: Path, tmp_path: Path, monkeypatch
 ) -> None:
-    import projects_orchestrator.supervisor as sup
+    import fleet.supervisor as sup
 
     # A PARENT THAT IS A FILE, not a directory that is merely absent. The
     # shared write helper creates a missing parent (#181) — correctly, since
@@ -295,7 +295,7 @@ def test_start_kills_a_process_whose_state_it_could_not_record(
     # liveness is looked up via the record that just failed to write, so `stop`
     # reports "not running" while the port stays bound. The marker proves the
     # command was actually killed rather than merely reported as failed.
-    import projects_orchestrator.supervisor as sup
+    import fleet.supervisor as sup
 
     blocked = tmp_path / "not-a-dir"
     blocked.write_text("", encoding="utf-8")

@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 from conftest import git_init, make_project
 
-from projects_orchestrator import status as status_module
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.runner import run_command
-from projects_orchestrator.status import ProjectStatus, collect_status
+from fleet import status as status_module
+from fleet.descriptor import load_descriptor
+from fleet.runner import run_command
+from fleet.status import ProjectStatus, collect_status
 
 
 def _descriptor(fleet_dir: Path, name: str = "alpha"):
@@ -44,7 +44,7 @@ def test_collect_status_non_git_is_unknown(fleet_dir: Path) -> None:
 
 
 def test_status_health_unknown_when_dirty_unreadable() -> None:
-    from projects_orchestrator.status import ProjectStatus
+    from fleet.status import ProjectStatus
 
     assert ProjectStatus(project="x", branch="main", dirty=None).health == "unknown"
 

@@ -11,10 +11,10 @@ import yaml
 from conftest import git_init, make_project
 from jsonschema import Draft7Validator
 
-from projects_orchestrator import freshness
-from projects_orchestrator.__main__ import main
-from projects_orchestrator.adapters import project_init
-from projects_orchestrator.registry import FleetConfig, discover
+from fleet import freshness
+from fleet.__main__ import main
+from fleet.adapters import scaffolder
+from fleet.registry import FleetConfig, discover
 
 
 def _noisy(fleet_dir: Path) -> Path:
@@ -109,6 +109,6 @@ def test_this_repos_own_descriptor_passes_the_vendored_schema() -> None:
 
 
 def test_fetched_upstream_addresses_name_the_new_repository() -> None:
-    assert project_init.UPSTREAM_REPO == "VytCepas/yard"
+    assert scaffolder.UPSTREAM_REPO == "VytCepas/yard"
     assert "/VytCepas/yard/" in freshness.UPSTREAM_SCHEMA_URL
     assert "/VytCepas/yard/" in freshness.UPSTREAM_CONTRACT_URL

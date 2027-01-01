@@ -12,10 +12,10 @@ from pathlib import Path
 import pytest
 from conftest import make_project
 
-from projects_orchestrator.adapters import updaters
-from projects_orchestrator.audit import audit_project
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.runner import RunResult
+from fleet.adapters import dependency_updates
+from fleet.audit import audit_project
+from fleet.descriptor import load_descriptor
+from fleet.runner import RunResult
 
 
 def _gh(
@@ -44,7 +44,7 @@ def _gh(
             command=command, returncode=0, stdout=json.dumps([{"number": 1}] if hit else [])
         )
 
-    monkeypatch.setattr(updaters, "run_command", fake)
+    monkeypatch.setattr(dependency_updates, "run_command", fake)
     return seen
 
 

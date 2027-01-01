@@ -11,8 +11,8 @@ from pathlib import Path
 
 from conftest import make_project
 
-from projects_orchestrator.audit import audit_project
-from projects_orchestrator.descriptor import load_descriptor
+from fleet.audit import audit_project
+from fleet.descriptor import load_descriptor
 
 _PACKAGE = Path(__file__).resolve().parents[3] / "vendor" / "naming"
 # the verbs verbs.tsv requires of a workload, read from the vendored register so the fixture follows it
@@ -132,6 +132,6 @@ def test_a_lint_that_cannot_run_does_not_raise(fleet_dir: Path, monkeypatch) -> 
     def _boom(*_args: object, **_kwargs: object) -> None:
         raise OSError("no sh")
 
-    monkeypatch.setattr("projects_orchestrator.audit.subprocess.run", _boom)
+    monkeypatch.setattr("fleet.audit.subprocess.run", _boom)
     finding, _ = _verbs(fleet_dir)
     assert finding.severity == "warn" and "could not run" in finding.message

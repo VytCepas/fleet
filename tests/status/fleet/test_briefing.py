@@ -10,8 +10,8 @@ from pathlib import Path
 
 from conftest import git_init, make_project
 
-from projects_orchestrator import work
-from projects_orchestrator.briefing import (
+from fleet import work
+from fleet.briefing import (
     CI,
     DOCTOR,
     DRIFT,
@@ -20,9 +20,9 @@ from projects_orchestrator.briefing import (
     build_briefing,
     evidence_from_checks,
 )
-from projects_orchestrator.checks import CheckResult
-from projects_orchestrator.descriptor import load_descriptor
-from projects_orchestrator.heal import AgentOutcome, heal_project
+from fleet.checks import CheckResult
+from fleet.descriptor import load_descriptor
+from fleet.heal import AgentOutcome, heal_project
 
 
 def _descriptor(fleet_dir: Path, **tooling: str) -> object:
@@ -130,7 +130,7 @@ def test_the_agent_is_given_the_needs_human_escape_hatch(fleet_dir: Path) -> Non
     # A headless agent cannot ask, so it must not guess (#119 / ADR-006 §2): the
     # briefing tells it to write the marker and stop instead. Without this named
     # in the briefing, the whole needs-human handoff is unreachable.
-    from projects_orchestrator.briefing import NEEDS_HUMAN_MARKER
+    from fleet.briefing import NEEDS_HUMAN_MARKER
 
     briefing = build_briefing(_descriptor(fleet_dir), task="t")
     assert NEEDS_HUMAN_MARKER in briefing

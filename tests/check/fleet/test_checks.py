@@ -6,8 +6,8 @@ from pathlib import Path
 
 from conftest import make_project
 
-from projects_orchestrator.checks import collect_checks, run_check
-from projects_orchestrator.descriptor import load_descriptor
+from fleet.checks import collect_checks, run_check
+from fleet.descriptor import load_descriptor
 
 
 def _descriptor(fleet_dir: Path, tooling: dict[str, str]):

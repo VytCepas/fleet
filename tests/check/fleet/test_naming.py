@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from projects_orchestrator.naming import FALLBACK, safe_component
+from fleet.naming import FALLBACK, safe_component
 
 
 def test_an_ordinary_name_survives_intact() -> None:

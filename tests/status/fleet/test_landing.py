@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 from conftest import git_init, make_project
 
-from projects_orchestrator.landing import (
+from fleet.landing import (
     LANDED,
     PUSH_FAILED,
     REFUSED,
@@ -70,7 +70,7 @@ def _spy(launched: list[list[str]], monkeypatch: pytest.MonkeyPatch) -> None:
             return _Ok("https://github.com/acme/alpha.git")
         return _Ok()
 
-    monkeypatch.setattr("projects_orchestrator.landing._run_argv", record)
+    monkeypatch.setattr("fleet.landing._run_argv", record)
 
 
 def _gh(launched: list[list[str]]) -> list[str]:
@@ -128,7 +128,7 @@ def test_a_slash_qualified_default_branch_is_recognised_in_full() -> None:
 
 
 def test_strip_ref_prefix_keeps_a_slashed_branch_whole() -> None:
-    from projects_orchestrator.landing import _strip_ref_prefix
+    from fleet.landing import _strip_ref_prefix
 
     assert _strip_ref_prefix("refs/remotes/origin/release/2026") == "release/2026"
     assert _strip_ref_prefix("refs/heads/release/2026") == "release/2026"
@@ -334,7 +334,7 @@ def test_a_child_whose_trunk_is_not_main_is_still_protected(
 
 
 def test_commit_all_commits_uncommitted_changes(fleet_dir: Path) -> None:
-    from projects_orchestrator.landing import LANDED, commit_all
+    from fleet.landing import LANDED, commit_all
 
     project = make_project(fleet_dir, "alpha")
     git_init(project)
@@ -348,7 +348,7 @@ def test_commit_all_commits_uncommitted_changes(fleet_dir: Path) -> None:
 
 
 def test_commit_all_reports_nothing_to_commit_on_a_clean_tree(fleet_dir: Path) -> None:
-    from projects_orchestrator.landing import NOTHING_TO_COMMIT, commit_all
+    from fleet.landing import NOTHING_TO_COMMIT, commit_all
 
     project = make_project(fleet_dir, "alpha")
     git_init(project)
@@ -357,7 +357,7 @@ def test_commit_all_reports_nothing_to_commit_on_a_clean_tree(fleet_dir: Path) -
 
 
 def test_commit_all_on_a_non_repo_fails_rather_than_raising(fleet_dir: Path) -> None:
-    from projects_orchestrator.landing import COMMIT_FAILED, commit_all
+    from fleet.landing import COMMIT_FAILED, commit_all
 
     plain = make_project(fleet_dir, "alpha")  # no git_init
     assert commit_all(plain, "m").status == COMMIT_FAILED
@@ -420,11 +420,11 @@ def test_commit_all_on_a_non_repo_fails_rather_than_raising(fleet_dir: Path) -> 
 def test_origin_repo_reads_owner_and_name_from_the_origin_url(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch, url: str, expected: str
 ) -> None:
-    from projects_orchestrator.landing import origin_repo
+    from fleet.landing import origin_repo
 
     project = make_project(fleet_dir, "alpha")
     monkeypatch.setattr(
-        "projects_orchestrator.landing._run_argv",
+        "fleet.landing._run_argv",
         lambda args, cwd, timeout=30.0: _Ok(url),  # noqa: ARG005
     )
     assert origin_repo(project) == expected
@@ -456,7 +456,7 @@ def test_origin_repo_resolves_an_ssh_alias_as_ssh_would(
     resolved: str | None,
     expected: str,
 ) -> None:
-    from projects_orchestrator.landing import origin_repo
+    from fleet.landing import origin_repo
 
     def fake(args: list[str], cwd: Path, timeout: float = 30.0) -> object:  # noqa: ARG001
         if args[0] != "ssh":
@@ -465,7 +465,7 @@ def test_origin_repo_resolves_an_ssh_alias_as_ssh_would(
         return _Ok("" if resolved is None else f"user git\nhostname {resolved}\nport 22\n")
 
     project = make_project(fleet_dir, "alpha")
-    monkeypatch.setattr("projects_orchestrator.landing._run_argv", fake)
+    monkeypatch.setattr("fleet.landing._run_argv", fake)
     assert origin_repo(project) == expected
 
 
@@ -496,7 +496,7 @@ def _two_remote_clone(fleet_dir: Path, tmp_path: Path) -> tuple[Path, Path]:
 def test_every_github_write_names_the_origin_repository(
     fleet_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, write: str
 ) -> None:
-    from projects_orchestrator.landing import (
+    from fleet.landing import (
         close_own_issue,
         issue_marker,
         open_issue,
@@ -521,7 +521,7 @@ def test_every_github_write_names_the_origin_repository(
 def test_an_origin_gh_cannot_be_pointed_at_is_refused_rather_than_left_to_gh(
     fleet_dir: Path, monkeypatch: pytest.MonkeyPatch, write: str
 ) -> None:
-    from projects_orchestrator.landing import close_own_issue, issue_marker, open_issue
+    from fleet.landing import close_own_issue, issue_marker, open_issue
 
     project = make_project(fleet_dir, "alpha")
     launched: list[list[str]] = []
@@ -530,7 +530,7 @@ def test_an_origin_gh_cannot_be_pointed_at_is_refused_rather_than_left_to_gh(
         launched.append(args)
         return _Ok("/srv/mirrors/alpha.git")
 
-    monkeypatch.setattr("projects_orchestrator.landing._run_argv", record)
+    monkeypatch.setattr("fleet.landing._run_argv", record)
     body = f"a finding {issue_marker('alpha/lint')}"
     result = {
         "pr": lambda: open_draft_pr(project, "heal/x", "t", body),
@@ -546,11 +546,11 @@ def test_an_unaddressable_origin_makes_the_open_issues_unknown_not_empty(
 ) -> None:
     # `None` is "unknown"; an empty tuple would mean "no open issues" and every
     # pass would file a duplicate.
-    from projects_orchestrator.landing import own_open_issues
+    from fleet.landing import own_open_issues
 
     project = make_project(fleet_dir, "alpha")
     monkeypatch.setattr(
-        "projects_orchestrator.landing._run_argv",
+        "fleet.landing._run_argv",
         lambda args, cwd, timeout=30.0: _Ok("/srv/mirrors/alpha.git"),  # noqa: ARG005
     )
     assert own_open_issues(project) is None

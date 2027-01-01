@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from projects_orchestrator.checks import CheckResult
-from projects_orchestrator.history import (
+from fleet.checks import CheckResult
+from fleet.history import (
     MAX_ENTRIES,
     HistoryEntry,
     history_path,
@@ -119,7 +119,7 @@ def test_concurrent_record_calls_lose_no_entries(tmp_path: Path) -> None:
     the write leaves exactly that race."""
     import threading
 
-    from projects_orchestrator.checks import CheckResult
+    from fleet.checks import CheckResult
 
     path = tmp_path / "history.jsonl"
     writers = 8

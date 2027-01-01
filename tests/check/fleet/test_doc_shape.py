@@ -60,7 +60,7 @@ def test_the_tree_as_committed_passes_strict(repo: Path) -> None:
 def test_mutmut_generated_functions_leave_the_map_current(repo: Path) -> None:
     # mutmut 3 runs the suite inside a copy whose modules carry `x_<name>__mutmut_<n>`
     # functions; the map must read that copy as the committed tree (fleet main red 11-24..11-29).
-    mod = next((repo / "src/projects_orchestrator").glob("*.py"))
+    mod = next((repo / "src/fleet").glob("*.py"))
     mod.write_text(
         mod.read_text(encoding="utf-8") + '\n\ndef x_probe__mutmut_1():\n    """A mutant."""\n',
         encoding="utf-8",

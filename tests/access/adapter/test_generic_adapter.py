@@ -7,9 +7,9 @@ from pathlib import Path
 
 from conftest import git_init, make_project
 
-from projects_orchestrator.adapters.generic import infer_descriptor
-from projects_orchestrator.fleet import fleet_rows, fleet_snapshots
-from projects_orchestrator.registry import FleetConfig, discover, load_fleet_config
+from fleet.adapters.generic import infer_descriptor
+from fleet.fleet import fleet_rows, fleet_snapshots
+from fleet.registry import FleetConfig, discover, load_fleet_config
 
 
 def _plain_repo(base: Path, name: str, files: dict[str, str] | None = None) -> Path:

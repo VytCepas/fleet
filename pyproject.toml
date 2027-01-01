@@ -34,7 +34,7 @@ tui = ["textual>=0.86"]
 exclude-newer = "7 days"
 
 [project.scripts]
-projects-orchestrator = "projects_orchestrator.__main__:main"
+projects-orchestrator = "fleet.__main__:main"
 
 [project.urls]
 Repository = "https://github.com/VytCepas/projects-orchestrator"
@@ -75,10 +75,10 @@ markers = [
 # (#191): a release bumps one literal, and the wheel cannot disagree with
 # `projects-orchestrator --version`.
 [tool.hatch.version]
-path = "src/projects_orchestrator/__init__.py"
+path = "src/fleet/__init__.py"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/projects_orchestrator"]
+packages = ["src/fleet"]
 
 # Mutation testing (#132). The CI `mutation-tests` job scores test QUALITY: it
 # breaks the code on purpose and asks how many broken versions the suite catches.
@@ -96,7 +96,7 @@ packages = ["src/projects_orchestrator"]
 # load-bear: the path-traversal guard, the prompt-injection fencing, the
 # never-lie run invariant, the pid-reuse guard, and the status/contract parsers.
 [tool.mutmut]
-source_paths = ["src/projects_orchestrator"]
+source_paths = ["src/fleet"]
 # mutmut copies the tree into `mutants/` and runs pytest FROM THERE, so anything
 # the tests open by path must be copied too, or the clean run dies with
 # FileNotFoundError and the nightly never mutates anything (#253: README.md,
@@ -127,7 +127,7 @@ only_mutate = [
     "*/naming.py",
     "*/briefing.py",
     "*/runs.py",
-    "*/procs.py",
+    "*/processes.py",
     "*/digest.py",
     "*/freshness.py",
     "*/selector.py",

@@ -235,7 +235,7 @@ propose a `work` run but never launch one.
 
 ## Where the code lives
 
-- `src/` — the `projects_orchestrator` package
+- `src/` — the `fleet` package
 - `tests/` — the test suite
 - `docs/` — tutorials, how-to guides, reference, explanation and decision records
 - `schemas/` — published JSON schemas

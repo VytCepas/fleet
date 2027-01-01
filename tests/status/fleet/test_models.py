@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from projects_orchestrator import models
-from projects_orchestrator.models import ModelChoice, ModelTableError, parse_table
-from projects_orchestrator.registry import load_fleet_config
+from fleet import models
+from fleet.models import ModelChoice, ModelTableError, parse_table
+from fleet.registry import load_fleet_config
 
 
 def _entry(model: str = "sonnet", effort: str = "high", fallback: str = "opus") -> dict[str, str]:
@@ -166,7 +166,7 @@ def test_fleet_yaml_with_a_pinned_id_is_rejected_with_a_warning(tmp_path: Path) 
 def test_the_cli_activates_the_fleet_files_table(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from projects_orchestrator.__main__ import main
+    from fleet.__main__ import main
 
     monkeypatch.setattr(models, "_active", models.DEFAULT_TABLE)  # restored on teardown
     fleet = _fleet(tmp_path, {"roots": [], "models": {"work": _entry("opus", "max", "sonnet")}})
