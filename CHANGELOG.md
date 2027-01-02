@@ -10,6 +10,16 @@ version's only source. `tests/status/fleet/test_version.py` fails when they disa
 
 ## [Unreleased]
 
+### Removed
+
+- `events`, its `--json` schema and the usage-log reader. Nothing consumed them
+  and the scaffolder is retiring the log.
+- The `vault_path`, `graph_path`, `rag_endpoint` and `observability.path`
+  descriptor fields, and the graph facts in `memory`. A config that still
+  carries one loads without a warning, and `snapshot --json` keeps the four keys
+  as empty values.
+- The Fly probe in `cloud-status`; Cloud Run is the one supported target.
+
 ### Changed
 
 - `drift` reads an accepted row that carries a reason, and one that accepts a

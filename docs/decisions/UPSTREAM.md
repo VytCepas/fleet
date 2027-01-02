@@ -20,6 +20,5 @@ mistyped number fails instead of pointing at nothing.
 |---|---|---|
 | project-init ADR-012 | `0012-prod-safety-admission-hook.md` | §2: credential separation is the boundary. Agent sessions hold no production credentials, and review-gated CI jobs do. |
 | project-init ADR-017 | `0017-per-surface-config-generator.md` | §6: the surface-independent capabilities inventory (`CAPABILITIES.md`) |
-| project-init ADR-024 | `0024-memory-tier-model.md` | the memory tier ladder |
 | project-init ADR-025 | `0025-agentic-os-root-layer.md` | §1: one-way producer→consumer dependency. §3: the capability inventory the root layer aggregates. §4: the descriptor contract and degrade-by-tier retrieval |
 | project-init ADR-013 | `0013-distribution-governance-model.md` | the estate is not only public `github.com`: a remote's host travels with the repository `gh` is pointed at (spike #254 — Enterprise Cloud, GHE.com, GHES) |

@@ -115,9 +115,8 @@ def test_checks_exit_zero_when_every_gate_passes(tmp_path: Path) -> None:
     assert "alpha lint: pass" in result.stdout
 
 
-def test_events_and_audit_digest_validate(tmp_path: Path) -> None:
+def test_audit_digest_validates(tmp_path: Path) -> None:
     fleet = _fleet(tmp_path / "fleet")
-    _valid("events-v1.schema.json", _json("events", "--root", str(fleet), "--json"))
     digest = _json("audit", "--root", str(fleet), "--json", "--digest")
     _valid("audit-digest-v1.schema.json", digest)
     assert digest["schema_version"] == 1

@@ -34,7 +34,6 @@ from fleet.memory import (
     load_project_memory,
     search_memory,
 )
-from fleet.observability import filter_since, load_events
 from fleet.pool import map_ordered
 from fleet.registry import Fleet, FleetConfig, discover
 from fleet.status import clean_worktree_head, collect_status
@@ -61,7 +60,6 @@ commands:
   audit [project|all]     governance report (conformance+drift+memory+freshness)
   ci [project|all]        latest CI conclusion + open-PR count (via gh)
   cloud [project|all]     deploy/runtime status (descriptor deploy block)
-  events [project|all]    recent guard/usage events from observability logs
   detail <project>        per-project drill-in (descriptor+checks+commits+memory)
   upgrade [project|all]   scaffold version vs upstream project-init
   projects                list discovered projects
@@ -73,7 +71,7 @@ commands:
 _TASK_VERBS = {"lint": ("lint",), "test": ("test",), "checks": ("lint", "test")}
 
 # Verbs that take an optional project target (default "all").
-_TARGET_VERBS = {"drift", "doctor", "audit", "ci", "upgrade", "cloud", "events", "detail"}
+_TARGET_VERBS = {"drift", "doctor", "audit", "ci", "upgrade", "cloud", "detail"}
 
 # Verbs that require exactly one project target (plus an optional trailing
 # argument, e.g. the deploy action — supervise verbs ignore it).
@@ -334,24 +332,6 @@ def _dispatch_cloud(ctx: ControllerContext, intent: Intent) -> Iterator[str]:
     cache.save_results(results, ctx.cache_file)
 
 
-def _dispatch_events(ctx: ControllerContext, intent: Intent) -> Iterator[str]:
-    """Show recent guard/usage events per project."""
-    selected = _select_projects(ctx, intent.target)
-    if isinstance(selected, str):
-        yield selected
-        return
-    since = intent.args[0] if intent.args else ""
-    empty = True
-    for descriptor in selected:
-        project_events = load_events(descriptor)
-        for event in filter_since(project_events.events, since):
-            empty = False
-            command = f" — {event.command}" if event.command else ""
-            yield f"{event.project} {event.timestamp} [{event.hook}] {event.action}{command}"
-    if empty:
-        yield "no events recorded"
-
-
 def _dispatch_detail(ctx: ControllerContext, intent: Intent) -> Iterator[str]:
     """Render the per-project drill-in."""
     if intent.target is None or intent.target == "all":
@@ -505,7 +485,6 @@ _ENGINE = {
     "audit": _dispatch_audit,
     "ci": _dispatch_ci,
     "cloud": _dispatch_cloud,
-    "events": _dispatch_events,
     "detail": _dispatch_detail,
     "start": _dispatch_supervise,
     "stop": _dispatch_supervise,

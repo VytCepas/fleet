@@ -26,7 +26,7 @@ the `Contract` column of `projects-orchestrator status`.
 > for historical continuity, but the orchestrator resolves the scaffold root via
 > `descriptor.resolve_config` — `.agents/` first, `.claude/` as a legacy
 > fallback for pre-PI-627 projects — and reads every surface (config,
-> `CAPABILITIES.md`, memory, observability) from that root. Read each `.claude/`
+> `CAPABILITIES.md`, memory) from that root. Read each `.claude/`
 > below as "the scaffold config root".
 
 ## 1. `config.yaml` — the descriptor
@@ -41,12 +41,9 @@ this file exists and is readable.
 | `project.project_init_version` | string (`MAJOR.MINOR.PATCH`) | `Scaffold` column + `Latest` staleness compare | `unknown` (not comparable) |
 | `language` | string | descriptor `language` | `unknown` |
 | `delivery` | string (`library`/`service`/`prototype`) | descriptor `delivery` | `unknown` |
-| `memory.tier` | int (`0`–`3`) | memory tier; selects the retrieval surface. **Derived from `memory.stack`** when the stack is on the ladder; a tier that disagrees is warned about (so `doctor` fails `config`), never obeyed (#257) | `0` |
-| `memory.stack` | string | declared backend (`auto`/`obsidian-only`/…); the source of truth for the tier | `unknown`; `none` when the whole `memory:` block is absent at contract ≥ 1 (a declined project renders no block, #257) |
+| `memory.tier` | int (`0`–`3`) | memory tier, reported only. **Derived from `memory.stack`** when the stack name is known; a tier that disagrees is warned about (so `doctor` fails `config`), never obeyed (#257) | `0` |
+| `memory.stack` | string | declared backend: `auto`, or a retired name (`obsidian`, `obsidian-only`, `obsidian-graphify`, `obsidian-graphify-rag`), which stays recognised; the source of truth for the tier | `unknown`; `none` when the whole `memory:` block is absent at contract ≥ 1 (a declined project renders no block, #257) |
 | `memory.memory_path` | string (repo-relative) | memory directory location (the anchor) | `.claude/memory` |
-| `memory.vault_path` | string (repo-relative) | Obsidian vault; **read only at tier ≥ 1** | `None` |
-| `memory.graph_path` | string (repo-relative) | graphify graph; **read only at tier ≥ 2** | `None` |
-| `memory.rag_endpoint` | string (URL/addr) | RAG query endpoint; **read only at tier ≥ 3** | empty |
 | `tooling.<task>_command` | string (shell) | the gate run for `<task>` (`lint`, `test`, `run`, …) | task is `skip` |
 
 Notes:
@@ -54,17 +51,9 @@ Notes:
 - **Tooling.** Only keys ending in `_command` with a non-empty string value are
   read; the `_command` suffix is stripped to form the task name. An undeclared
   gate is never guessed — it is skipped.
-- **Tier-gated memory surfaces (project-init ADR-024; project-init ADR-025 §4).** `vault_path`, `graph_path`,
-  and `rag_endpoint` are *higher-tier retrieval surfaces*: each is read only at
-  or above the tier that introduces it (1, 2, 3 respectively). The anchors
-  (`tier`, `memory_path`, `MEMORY.md`) never move between tiers — higher tiers
-  only **add** surfaces — so a tier-0 reader stays correct against a tier-3
-  child, and a stray higher-tier value on a lower-tier config is ignored —
-  with a warning, so a surface declared below its gate is distinguishable from
-  one never declared (#236). `vault_path`/`graph_path` escaping the project
-  root, or not resolvable at all, are dropped with a warning at any tier,
-  exactly like `memory_path`. Retrieval degrades by tier
-  (`memory.retrieval_mode`): RAG → graph → grep.
+- **Retired fields.** `memory.vault_path`, `memory.graph_path`,
+  `memory.rag_endpoint` and the v2 `observability.path` are no longer read.
+  A config that still carries one loads cleanly and the value is ignored.
 - **Version format.** `project_init_version` is compared by splitting on `.`
   into integer components (`0.5.2` → `(0, 5, 2)`). Any non-integer component
   (e.g. `1.2.0-rc1`) makes the version *not comparable* — the `Latest` cell

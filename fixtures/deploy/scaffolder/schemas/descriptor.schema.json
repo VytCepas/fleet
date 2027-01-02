@@ -52,6 +52,7 @@
     },
     "iac": {
       "type": "string",
+      "description": "Retired (ADR-035): still valid in an older descriptor, no longer written.",
       "enum": ["none", "opentofu"]
     },
     "memory": {
@@ -62,12 +63,12 @@
         "stack": {
           "type": "string",
           "enum": ["auto", "obsidian-only", "obsidian", "obsidian-graphify", "obsidian-graphify-rag"],
-          "description": "The memory profile. 'obsidian' is the permanent legacy alias of 'obsidian-only' (#466). 'none' never appears here: a declined project has no memory block."
+          "description": "The memory profile. Only 'auto' is written today; the obsidian names are retired (ADR-035) but stay valid, and 'obsidian' is the permanent alias of 'obsidian-only' (#466). 'none' never appears here: a declined project has no memory block."
         },
         "memory_path": { "type": "string" },
-        "vault_path": { "type": "string" },
-        "graph_path": { "type": "string" },
-        "rag_endpoint": { "type": ["string", "null"] }
+        "vault_path": { "type": "string", "description": "Retired (ADR-035): still valid in an older descriptor, no longer written." },
+        "graph_path": { "type": "string", "description": "Retired (ADR-035): still valid in an older descriptor, no longer written." },
+        "rag_endpoint": { "type": ["string", "null"], "description": "Retired (ADR-035): still valid in an older descriptor, no longer written." }
       },
       "required": ["tier", "stack", "memory_path"],
       "allOf": [
@@ -115,6 +116,7 @@
     },
     "observability": {
       "type": "object",
+      "description": "Retired (ADR-035): still valid in an older descriptor, no longer written.",
       "properties": {
         "path": { "type": "string" }
       }

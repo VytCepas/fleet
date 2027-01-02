@@ -56,7 +56,6 @@ ALLOWED_VERBS = frozenset(
         "ci",
         "upgrade",
         "cloud",
-        "events",
         "detail",
         "projects",
         "refresh",

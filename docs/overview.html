@@ -536,13 +536,8 @@
           </div>
           <div class="card">
             <span class="cmd">cloud-status <span class="flag">[project]</span></span>
-            <p>Deploy/runtime state for <span class="mono">delivery: service</span> projects — Fly / Cloud Run / k8s revision and a bounded health-URL probe, all read-only, driven by the contract-v2 deploy block.</p>
+            <p>Deploy/runtime state for <span class="mono">delivery: service</span> projects — Cloud Run revision and a bounded health-URL probe, all read-only, driven by the contract-v2 deploy block.</p>
             <span class="src">adapters/cloud.py</span>
-          </div>
-          <div class="card">
-            <span class="cmd">events <span class="flag">[project] --since</span></span>
-            <p>Guard and usage events from each project's observability log (<span class="mono">usage.jsonl</span>) — tolerant of timestamp/field aliases, counting malformed lines instead of failing.</p>
-            <span class="src">observability.py</span>
           </div>
           <div class="card">
             <span class="cmd">memory <span class="flag">&lt;query&gt;</span></span>
@@ -615,7 +610,6 @@
           <div class="ct-head">contract <span class="v">v2</span> — additive, opt-in</div>
           <div class="row"><dt>tooling.run_command</dt><dd>named field behind the <span class="mono">Runnable</span> column &amp; <span class="mono">run</span> verb</dd></div>
           <div class="row"><dt>deploy:</dt><dd>target / app / region / health_url → <span class="mono">cloud-status</span></dd></div>
-          <div class="row"><dt>observability.path</dt><dd>where guard/usage logs live for <span class="mono">events</span></dd></div>
           <div class="row"><dt>hooks.expected</dt><dd>the exact hooks drift checks are installed</dd></div>
           <div class="row"><dt style="color:var(--faint)">policy</dt><dd>v1 readers ignore v2 blocks; the orchestrator ignores v2 on configs below version 2 — no field is ever removed or repurposed without a new contract number.</dd></div>
         </div>

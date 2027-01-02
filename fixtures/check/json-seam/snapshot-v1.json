@@ -25,7 +25,7 @@
         "health_url": "https://alpha.example/healthz",
         "workflow": "deploy.yml"
       },
-      "observability_path": "/fleet/alpha/.agents/observability",
+      "observability_path": null,
       "hooks_expected": [
         "commit-msg",
         "pre-push"

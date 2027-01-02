@@ -22,6 +22,7 @@ import traceback
 from collections.abc import Iterator
 from dataclasses import asdict, replace
 from pathlib import Path
+from typing import Any
 
 from fleet import (
     __version__,
@@ -101,10 +102,9 @@ from fleet.html import render_html
 from fleet.memory import (
     best_per_note,
     clip_line,
-    load_memory,
     load_memory_sources,
+    load_project_memory,
     memory_source_label,
-    retrieval_mode,
     search_memory,
 )
 from fleet.notify import (
@@ -115,7 +115,6 @@ from fleet.notify import (
     post_webhook,
     render_alerts,
 )
-from fleet.observability import filter_since, load_events
 from fleet.pool import map_ordered
 from fleet.registry import (
     REGISTRY_FILENAME,
@@ -469,19 +468,9 @@ def _cmd_test_fleet(args: argparse.Namespace) -> int:
 
 
 def _cmd_memory(args: argparse.Namespace) -> int:
-    """Search every project's memory, using each project's tier retrieval surface."""
+    """Search every project's memory files."""
     fleet = _discover(args)
-    # Degrade-by-tier (project-init ADR-025 §4): grep the memory_path baseline, and add the
-    # graph's facts for tier>=2 children. RAG-tier children are noted so an
-    # operator knows a surface exists that this local-only search does not query.
-    for descriptor in fleet.descriptors:
-        if retrieval_mode(descriptor) == "rag":
-            print(
-                f"note: {descriptor.name} exposes a tier-3 RAG endpoint "
-                f"({descriptor.rag_endpoint}) not queried by local search",
-                file=sys.stderr,
-            )
-    memories = [load_memory(d) for d in fleet.descriptors]
+    memories = [load_project_memory(d) for d in fleet.descriptors]
     # Extra sources from the fleet file (#247), searched and ranked alongside.
     sources = load_memory_sources(
         fleet.config.memory_sources, tuple(d.memory_path for d in fleet.descriptors)
@@ -734,44 +723,6 @@ def _cmd_cloud_status(args: argparse.Namespace) -> int:
             parts.append(status.health)
         print(f"{status.project}: {status.target} — {' '.join(parts)}")
     return rc
-
-
-def _cmd_events(args: argparse.Namespace) -> int:
-    """Show guard/usage events across the fleet's observability logs."""
-    fleet = _discover(args)
-    selected = list(fleet.descriptors)
-    if args.project:
-        descriptor = fleet.get(args.project)
-        if descriptor is None:
-            print(f"unknown project: {args.project}", file=sys.stderr)
-            return 2
-        selected = [descriptor]
-    reports = [load_events(d) for d in selected]
-    since = args.since or ""
-    if args.json:
-        payload = [
-            {
-                "project": r.project,
-                "events": [asdict(e) for e in filter_since(r.events, since)],
-                "warnings": list(r.warnings),
-            }
-            for r in reports
-        ]
-        return _emit_json(payload)
-    empty = True
-    for report in reports:
-        for warning in report.warnings:
-            print(f"warning: {report.project}: {warning}", file=sys.stderr)
-        for event in filter_since(report.events, since):
-            empty = False
-            command = f" — {event.command}" if event.command else ""
-            session = f" ({event.session})" if event.session else ""
-            print(
-                f"{event.project} {event.timestamp} [{event.hook}] {event.action}{session}{command}"
-            )
-    if empty:
-        print("no events recorded")
-    return 0
 
 
 def _plugin_cell(row: UpgradeRow) -> str:
@@ -1432,12 +1383,29 @@ def _cmd_orphans(args: argparse.Namespace) -> int:
     return 0
 
 
+# Descriptor fields that snapshot v1 requires and the fleet no longer reads. Dropping
+# a required key is a breaking change (schemas/README.md), so v1 keeps them empty.
+_RETIRED_SNAPSHOT_FIELDS: dict[str, str | None] = {
+    "vault_path": None,
+    "graph_path": None,
+    "rag_endpoint": "",
+    "observability_path": None,
+}
+
+
+def _snapshot_payload(snapshot: ProjectSnapshot) -> dict[str, Any]:
+    """One ``snapshot --json`` item in its frozen v1 shape (pure)."""
+    payload = asdict(snapshot)
+    payload["descriptor"] |= _RETIRED_SNAPSHOT_FIELDS
+    return payload
+
+
 def _cmd_snapshot(args: argparse.Namespace) -> int:
     """Dump the full joined fleet view (text, JSON, or standalone HTML)."""
     fleet = _discover(args)
     snapshots = fleet_snapshots(fleet)
     if args.json:
-        return _emit_json([asdict(s) for s in snapshots])
+        return _emit_json([_snapshot_payload(s) for s in snapshots])
     # -o implies --html: writing the text table to a .html file the operator
     # named would silently produce a non-page, so treat an output path as a
     # request for the HTML document.
@@ -1859,7 +1827,6 @@ def _build_parser() -> argparse.ArgumentParser:
             _cmd_cloud_status,
             True,
         ),
-        ("events", "guard/usage events from the fleet's observability logs", _cmd_events, True),
         ("history", "per-task check-history trend and pass/fail transitions", _cmd_history, True),
         (
             "notify",
@@ -1956,8 +1923,6 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     sub.choices["ci"].add_argument("project", nargs="?", help="limit to one project")
     sub.choices["cloud-status"].add_argument("project", nargs="?", help="limit to one project")
-    sub.choices["events"].add_argument("project", nargs="?", help="limit to one project")
-    sub.choices["events"].add_argument("--since", help="only events at/after this ISO-8601 instant")
     sub.choices["history"].add_argument("project", help="project to show history for")
     sub.choices["history"].add_argument(
         "-n", "--width", type=int, default=HISTORY_TREND_WIDTH, help="trend width (default 10)"

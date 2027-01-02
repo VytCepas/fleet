@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import functools
-import json
 import os
 import subprocess
 import sys
@@ -54,9 +53,6 @@ deploy:
   app: {name}-svc
   region: fra
   health_url: "{health_url}"
-
-observability:
-  path: {observability_path}
 
 hooks:
   expected: [pre-commit, commit-msg]
@@ -113,16 +109,14 @@ def make_project_v2(
     name: str,
     deploy_target: str = "none",
     health_url: str = "",
-    observability_path: str = ".claude/observability",
 ) -> Path:
-    """Create a contract-v2 project directory (deploy/observability/hooks).
+    """Create a contract-v2 project directory (deploy/hooks).
 
     Args:
         base: Parent directory to create the project under.
         name: Project (directory) name.
         deploy_target: Value for the ``deploy.target`` field.
         health_url: Value for the ``deploy.health_url`` field.
-        observability_path: Value for the ``observability.path`` field.
 
     Returns:
         The project root path.
@@ -134,85 +128,8 @@ def make_project_v2(
             name=name,
             deploy_target=deploy_target,
             health_url=health_url,
-            observability_path=observability_path,
         ),
     )
-
-
-MEMORY_CONFIG_TEMPLATE = """\
-project:
-  name: "{name}"
-  project_init_version: 0.7.0
-  project_init_contract_version: 1
-
-language: python
-delivery: library
-
-memory:
-  tier: {tier}
-  stack: {stack}
-  memory_path: .claude/memory
-{surfaces}
-
-tooling:
-  lint_command: "true"
-"""
-
-
-def make_memory_project(
-    base: Path,
-    name: str,
-    tier: int,
-    graph_path: str = "",
-    rag_endpoint: str = "",
-) -> Path:
-    """Create a project declaring a memory tier and its retrieval surfaces.
-
-    Args:
-        base: Parent directory to create the project under.
-        name: Project (directory) name.
-        tier: Memory tier written to ``memory.tier``.
-        graph_path: ``memory.graph_path`` value (omitted when empty).
-        rag_endpoint: ``memory.rag_endpoint`` value (omitted when empty).
-
-    Returns:
-        The project root path.
-    """
-    lines = []
-    if graph_path:
-        lines.append(f"  graph_path: {graph_path}")
-    if rag_endpoint:
-        lines.append(f"  rag_endpoint: {rag_endpoint}")
-    # The stack that carries this tier: the reader derives the tier from the
-    # stack (#257), so a fixture pairing tier 0 with a graphify stack would
-    # describe a tier-2 project that merely claims tier 0.
-    stack = ("auto", "obsidian-only", "obsidian-graphify", "obsidian-graphify-rag")[tier]
-    return make_project(
-        base,
-        name,
-        config_text=MEMORY_CONFIG_TEMPLATE.format(
-            name=name, tier=tier, stack=stack, surfaces="\n".join(lines)
-        ),
-    )
-
-
-def add_graph(
-    project: Path, nodes: list[dict[str, str]], relpath: str = "graphify-out/graph.json"
-) -> Path:
-    """Write a graphify-shaped ``graph.json`` with the given nodes.
-
-    Args:
-        project: Project root to write under.
-        nodes: Node dicts (e.g. ``{"name": ..., "description": ...}``).
-        relpath: Where to write the graph, relative to the project root.
-
-    Returns:
-        The written graph.json path.
-    """
-    path = project / relpath
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"nodes": nodes}), encoding="utf-8")
-    return path
 
 
 def add_memory(project: Path, filename: str, **fields: str) -> Path:

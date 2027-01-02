@@ -39,7 +39,7 @@ FAIL = "fail"
 # Lowest and highest contract versions this orchestrator actually understands.
 CONTRACT_VERSION = 1
 CONTRACT_VERSION_MAX = CONTRACT_V2
-SUPPORTED_CLOUD_TARGETS = frozenset({"cloud-run", "fly"})
+SUPPORTED_CLOUD_TARGETS = frozenset({"cloud-run"})
 
 
 @dataclass(frozen=True)

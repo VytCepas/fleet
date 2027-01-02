@@ -27,7 +27,6 @@ Adapters that read cross-repo state (GitHub, cloud) for the fleet.
 Per-project deploy/runtime status, driven by the contract-v2 deploy block.
 
 - `class CloudStatus` — One project's deploy/runtime state.
-- `def parse_fly_status` — Map ``flyctl status --json`` output to (state, revision) (pure).
 - `def parse_cloud_run_status` — Map ``gcloud run services describe`` output to (state, revision) (pure).
 - `def probe_health` — HTTP GET a health URL; never raises.
 - `def collect_cloud` — Probe one project's deploy state and health; never raises.
@@ -390,9 +389,6 @@ Read and search the fleet's memory — the "all-knowing" layer.
 - `def load_project_memory` — Read one project's memory directory; never raises.
 - `def memory_source_label` — How hits from an external memory source are labelled (pure).
 - `def load_memory_sources` — Read the fleet file's extra memory directories (#247); never raises.
-- `def retrieval_mode` — Pick a project's memory retrieval surface from its tier (pure).
-- `def load_graph_facts` — Read a graphify graph's nodes as memory facts; never raises.
-- `def load_memory` — Load one project's memory via its tier's retrieval surface; never raises.
 - `def search_memory` — Search all loaded memories, ranked by BM25 relevance (pure).
 - `def best_per_note` — One hit per note, in the order :func:`search_memory` ranked the notes (pure).
 - `def clip_line` — ``line`` on one row, at most ``width`` characters around its first match (pure).
@@ -428,18 +424,6 @@ Threshold alerts and a notifications sink — governance that reaches out.
 - `def render_heal_message` — The human-readable text of a heal notification (pure).
 - `def heal_payload` — Build the webhook payload for a heal pass; ``None`` when there is nothing to tell (pure).
 - `def heal_webhook_sink` — A :data:`~fleet.heal.HealSink` posting each eventful pass to ``url``.
-
-### `fleet/observability.py`
-
-Read guard/usage events across the fleet — the observability layer.
-
-- `class GuardEvent` — One normalized guard/usage event from one project.
-- `class ProjectEvents` — Everything one project's observability log recorded.
-- `def observability_dir` — Resolve a project's observability directory.
-- `def parse_event` — Normalize one JSONL line into a :class:`GuardEvent` (pure).
-- `def load_events` — Read one project's usage log; never raises.
-- `def filter_since` — Keep events at or after an ISO-8601 instant (pure).
-- `def count_unparseable_timestamps` — Count events carrying a non-empty timestamp that does not parse (pure).
 
 ### `fleet/orphans.py`
 

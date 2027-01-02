@@ -16,7 +16,6 @@ from fleet.adapters.cloud import (
     as_check_results,
     collect_cloud,
     parse_cloud_run_status,
-    parse_fly_status,
     probe_health,
     trigger_deploy,
 )
@@ -54,9 +53,6 @@ def _spy(calls: list[str], ok: bool = True, stderr: str = ""):
     return fake
 
 
-FLY_DEPLOYED = json.dumps({"Name": "svc", "Deployed": True, "Status": "deployed", "Version": "42"})
-FLY_SUSPENDED = json.dumps({"Name": "svc", "Deployed": False, "Status": "suspended"})
-
 CLOUD_RUN_READY = json.dumps(
     {
         "status": {
@@ -66,18 +62,6 @@ CLOUD_RUN_READY = json.dumps(
     }
 )
 CLOUD_RUN_NOT_READY = json.dumps({"status": {"conditions": [{"type": "Ready", "status": "False"}]}})
-
-
-def test_parse_fly_status_deployed() -> None:
-    assert parse_fly_status(FLY_DEPLOYED) == ("deployed", "42")
-
-
-def test_parse_fly_status_suspended_is_stopped() -> None:
-    assert parse_fly_status(FLY_SUSPENDED)[0] == "stopped"
-
-
-def test_parse_fly_status_garbage_is_unknown() -> None:
-    assert parse_fly_status("not json") == ("unknown", "")
 
 
 def test_parse_cloud_run_ready_is_deployed() -> None:
@@ -104,7 +88,7 @@ def test_collect_cloud_deploy_none_is_none(fleet_dir: Path) -> None:
 
 def test_collect_cloud_missing_cli_is_unknown(fleet_dir: Path, monkeypatch) -> None:
     monkeypatch.setenv("PATH", "")
-    descriptor = load_descriptor(make_project_v2(fleet_dir, "alpha", deploy_target="fly"))
+    descriptor = load_descriptor(make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run"))
     assert collect_cloud(descriptor).state == "unknown"
 
 
@@ -170,17 +154,17 @@ def test_as_check_results_none_target_renders_none() -> None:
 
 
 def test_as_check_results_deployed_healthy_is_pass() -> None:
-    status = CloudStatus(project="alpha", target="fly", state="deployed", health="healthy")
+    status = CloudStatus(project="alpha", target="cloud-run", state="deployed", health="healthy")
     assert as_check_results(status, "")[0].status == "pass"
 
 
 def test_as_check_results_unhealthy_is_fail() -> None:
-    status = CloudStatus(project="alpha", target="fly", state="deployed", health="unhealthy")
+    status = CloudStatus(project="alpha", target="cloud-run", state="deployed", health="unhealthy")
     assert as_check_results(status, "")[0].status == "fail"
 
 
 def test_as_check_results_detail_carries_revision() -> None:
-    status = CloudStatus(project="alpha", target="fly", state="deployed", revision="42")
+    status = CloudStatus(project="alpha", target="cloud-run", state="deployed", revision="42")
     assert as_check_results(status, "")[0].detail == "42"
 
 
@@ -193,20 +177,20 @@ def test_trigger_deploy_no_target_is_skipped(fleet_dir: Path) -> None:
 
 
 def test_trigger_deploy_unknown_action_is_skipped(fleet_dir: Path) -> None:
-    descriptor = load_descriptor(make_project_v2(fleet_dir, "alpha", deploy_target="fly"))
+    descriptor = load_descriptor(make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run"))
     assert trigger_deploy(descriptor, "nuke", apply=True).status == "skipped"
 
 
 def test_trigger_deploy_dry_run_is_planned(fleet_dir: Path) -> None:
     descriptor = load_descriptor(
-        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="fly"))
+        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run"))
     )
     assert trigger_deploy(descriptor, "deploy").status == "planned"
 
 
 def test_trigger_deploy_dry_run_carries_default_workflow(fleet_dir: Path) -> None:
     descriptor = load_descriptor(
-        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="fly"))
+        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run"))
     )
     assert trigger_deploy(descriptor, "rollback").workflow == "deploy.yml"
 
@@ -215,7 +199,7 @@ def test_trigger_deploy_uses_declared_workflow(fleet_dir: Path) -> None:
     config = (
         "project:\n  name: alpha\n  project_init_contract_version: 2\n"
         "language: python\ndelivery: service\n"
-        "deploy:\n  target: fly\n  app: alpha-svc\n  workflow: ship.yml\n"
+        "deploy:\n  target: cloud-run\n  app: alpha-svc\n  workflow: ship.yml\n"
     )
     project = _with_deploy_workflow(
         make_project(fleet_dir, "alpha", config_text=config), ".github/workflows/ship.yml"
@@ -239,7 +223,7 @@ def _explode(*_args: object, **_kwargs: object) -> RunResult:
 def test_dry_run_never_shells_out(fleet_dir: Path, monkeypatch) -> None:
     monkeypatch.setattr(cloud, "run_command", _explode)
     descriptor = load_descriptor(
-        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="fly"))
+        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run"))
     )
     assert trigger_deploy(descriptor, "deploy").status == "planned"
 
@@ -248,7 +232,7 @@ def test_dry_run_never_shells_out_for_any_action(fleet_dir: Path, monkeypatch) -
     # rollback/restart are the destructive ones — pin them individually.
     monkeypatch.setattr(cloud, "run_command", _explode)
     descriptor = load_descriptor(
-        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="fly"))
+        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run"))
     )
     assert [trigger_deploy(descriptor, a).status for a in ("rollback", "restart")] == [
         "planned",
@@ -262,7 +246,7 @@ def test_apply_does_shell_out(fleet_dir: Path, monkeypatch) -> None:
     calls: list[str] = []
     monkeypatch.setattr(cloud, "run_command", _spy(calls, ok=True))
     descriptor = load_descriptor(
-        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="fly"))
+        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run"))
     )
     assert trigger_deploy(descriptor, "deploy", apply=True).status == "dispatched"
     assert calls and calls[0].startswith("gh workflow run")
@@ -275,7 +259,7 @@ def test_trigger_deploy_degrades_to_failed_when_dispatch_fails(
     # ambient auth, and only "passed" because the fixture repo has no remote.
     monkeypatch.setattr(cloud, "run_command", _spy([], ok=False, stderr="gh: not authenticated"))
     descriptor = load_descriptor(
-        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="fly"))
+        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run"))
     )
     assert trigger_deploy(descriptor, "deploy", apply=True).status == "failed"
 
@@ -286,13 +270,13 @@ def test_trigger_deploy_degrades_to_failed_when_dispatch_fails(
 def test_missing_deploy_workflow_is_reported_on_the_dry_run(fleet_dir: Path) -> None:
     # No deploy.yml in the child. Previously this reported a clean `planned` —
     # a plan that can never execute — and only failed at --apply time.
-    descriptor = load_descriptor(make_project_v2(fleet_dir, "alpha", deploy_target="fly"))
+    descriptor = load_descriptor(make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run"))
     result = trigger_deploy(descriptor, "deploy")
     assert result.status == "no-workflow"
 
 
 def test_missing_deploy_workflow_says_which_file_is_missing(fleet_dir: Path) -> None:
-    descriptor = load_descriptor(make_project_v2(fleet_dir, "alpha", deploy_target="fly"))
+    descriptor = load_descriptor(make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run"))
     assert ".github/workflows/deploy.yml" in trigger_deploy(descriptor, "deploy").detail
 
 
@@ -300,7 +284,7 @@ def test_missing_deploy_workflow_never_shells_out_even_with_apply(
     fleet_dir: Path, monkeypatch
 ) -> None:
     monkeypatch.setattr(cloud, "run_command", _explode)
-    descriptor = load_descriptor(make_project_v2(fleet_dir, "alpha", deploy_target="fly"))
+    descriptor = load_descriptor(make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run"))
     assert trigger_deploy(descriptor, "deploy", apply=True).status == "no-workflow"
 
 
@@ -311,7 +295,7 @@ def test_failed_dispatch_carries_the_stderr_reason(fleet_dir: Path, monkeypatch)
     # "failed" with an empty detail is indistinguishable from "retry in 5s".
     monkeypatch.setattr(cloud, "run_command", _spy([], ok=False, stderr="gh: not authenticated"))
     descriptor = load_descriptor(
-        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="fly"))
+        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run"))
     )
     assert "not authenticated" in trigger_deploy(descriptor, "deploy", apply=True).detail
 
@@ -324,7 +308,7 @@ def test_failed_dispatch_reports_a_timeout_as_a_timeout(fleet_dir: Path, monkeyp
 
     monkeypatch.setattr(cloud, "run_command", timed_out)
     descriptor = load_descriptor(
-        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="fly"))
+        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run"))
     )
     assert "timed out" in trigger_deploy(descriptor, "deploy", apply=True).detail
 
@@ -337,7 +321,7 @@ def _gitlab_project(fleet_dir: Path) -> Path:
         "project:\n  name: alpha\n  project_init_contract_version: 2\n"
         "  project_init_host: gitlab.com\n"
         "language: python\ndelivery: service\n"
-        "deploy:\n  target: fly\n  app: alpha-svc\n"
+        "deploy:\n  target: cloud-run\n  app: alpha-svc\n"
     )
     return _with_deploy_workflow(
         make_project(fleet_dir, "alpha", config_text=config), ".gitlab/deploy.yml"
@@ -456,7 +440,7 @@ def _fast_policy() -> WaitPolicy:
 
 def _service(fleet_dir: Path) -> object:
     return load_descriptor(
-        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="fly"))
+        _with_deploy_workflow(make_project_v2(fleet_dir, "alpha", deploy_target="cloud-run"))
     )
 
 
