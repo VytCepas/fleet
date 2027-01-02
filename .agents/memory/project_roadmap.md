@@ -10,7 +10,7 @@ type: project
   **Why:** "Realize the core, then build the interface" was the agreed sequence — an interface is a projection of the data model, so the contract was stabilized before the surfaces grew.
   **How to apply:** Build new surfaces on the shared view-model (ADR-004); don't add a fifth parallel projection. Keep new commands read-only and never-raise per ADR-003.
 
-- **Fact:** Descriptor contract v2 (`deploy`, `observability.path`, `hooks.expected`) is live: project-init emits `project_init_contract_version: 2` and the orchestrator parses it. The doc is frozen at `docs/reference/descriptor-contract-v2.md` (PO-91). project-init also relocated its canonical tree `.claude/`→`.agents/` (PI-627); `descriptor.resolve_config` reads `.agents/` first, `.claude/` as a legacy fallback (PO-88).
+- **Fact:** Descriptor contract v2 (`deploy`, `hooks.expected`) is live: project-init emits `project_init_contract_version: 2` and the orchestrator parses it. The doc is frozen at `docs/reference/descriptor-contract-v2.md` (PO-91). project-init also relocated its canonical tree `.claude/`→`.agents/` (PI-627); `descriptor.resolve_config` reads `.agents/` first, `.claude/` as a legacy fallback (PO-88).
   **Why:** The contract is co-owned upstream; it is now stable and emitted, so the boundary is documented as live rather than proposed.
   **How to apply:** Validate golden fixtures against project-init's shipped `descriptor.schema.json` (packaged via project-init#786; PO #90). When adding a contract surface, read it via the resolved scaffold root, never a hardcoded `.claude/` or `.agents/` prefix.
 
